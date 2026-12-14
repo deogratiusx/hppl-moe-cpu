@@ -1,0 +1,14 @@
+__pycache__/
+.env
+.venv/
+cache/
+runs/
+.DS_Store
+*.pyc
+*.safetensors
+*.bin
+*.gguf
+*.npy
+
+.ruff_cache/
+.ipynb_checkpoints/

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1164" height="556" viewBox="0 0 1164 556">
+<rect width="100%" height="100%" fill="#f7fafc"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#192d42">
+<text x="26" y="40" font-size="26" font-weight="bold">Expert reuse on CPU</text>
+<text x="26" y="70" font-size="17" font-weight="normal">Speedup vs serial  /  higher is faster  /  dashed line = 1×</text>
+<text x="170.0" y="108" font-size="16" font-weight="bold">MIXED</text>
+<text x="493.0" y="108" font-size="16" font-weight="bold">HALF</text>
+<text x="816.0" y="108" font-size="16" font-weight="bold">SHARED</text>
+<text x="26" y="143" font-size="17" font-weight="bold">Batch 1</text>
+<text x="26" y="180" font-size="15" font-weight="normal">serial</text>
+<rect x="170.0" y="166" width="175.3846153846154" height="18" rx="3" fill="#475569"/>
+<path d="M 340.89843851322905 175 H 349.789276934145 M 340.89843851322905 171 v 8 M 349.789276934145 171 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="358.789276934145" y="180" font-size="14" font-weight="normal">1.00×</text>
+<rect x="493.0" y="166" width="175.3846153846154" height="18" rx="3" fill="#475569"/>
+<path d="M 662.9229253221321 175 H 670.2555249128077 M 662.9229253221321 171 v 8 M 670.2555249128077 171 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="679.2555249128077" y="180" font-size="14" font-weight="normal">1.00×</text>
+<rect x="816.0" y="166" width="175.3846153846154" height="18" rx="3" fill="#475569"/>
+<path d="M 990.1200227966498 175 H 992.2730257483212 M 990.1200227966498 171 v 8 M 992.2730257483212 171 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="1001.2730257483212" y="180" font-size="14" font-weight="normal">1.00×</text>
+<text x="26" y="211" font-size="15" font-weight="normal">lru</text>
+<rect x="170.0" y="197" width="187.52123076923075" height="18" rx="3" fill="#467c96"/>
+<path d="M 356.4788009516409 206 H 359.51474771513733 M 356.4788009516409 202 v 8 M 359.51474771513733 202 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="368.51474771513733" y="211" font-size="14" font-weight="normal">1.07×</text>
+<rect x="493.0" y="197" width="186.3636923076923" height="18" rx="3" fill="#467c96"/>
+<path d="M 678.257686201079 206 H 681.4270744897128 M 678.257686201079 202 v 8 M 681.4270744897128 202 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="690.4270744897128" y="211" font-size="14" font-weight="normal">1.06×</text>
+<rect x="816.0" y="197" width="197.7636923076923" height="18" rx="3" fill="#467c96"/>
+<path d="M 1010.9159938225082 206 H 1015.7336041832369 M 1010.9159938225082 202 v 8 M 1015.7336041832369 202 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="1024.7336041832368" y="211" font-size="14" font-weight="normal">1.13×</text>
+<text x="26" y="242" font-size="15" font-weight="normal">group</text>
+<rect x="170.0" y="228" width="172.84153846153848" height="18" rx="3" fill="#007d70"/>
+<path d="M 339.3393266436959 237 H 345.5645692279553 M 339.3393266436959 233 v 8 M 345.5645692279553 233 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="354.5645692279553" y="242" font-size="14" font-weight="normal">0.99×</text>
+<rect x="493.0" y="228" width="175.64769230769232" height="18" rx="3" fill="#007d70"/>
+<path d="M 665.3931485339824 237 H 670.1541709244264 M 665.3931485339824 233 v 8 M 670.1541709244264 233 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="679.1541709244264" y="242" font-size="14" font-weight="normal">1.00×</text>
+<rect x="816.0" y="228" width="175.31446153846156" height="18" rx="3" fill="#007d70"/>
+<path d="M 989.142518327782 237 H 992.2138666422464 M 989.142518327782 233 v 8 M 992.2138666422464 233 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="1001.2138666422464" y="242" font-size="14" font-weight="normal">1.00×</text>
+<text x="26" y="273" font-size="15" font-weight="normal">combined</text>
+<rect x="170.0" y="259" width="185.66215384615384" height="18" rx="3" fill="#264784"/>
+<path d="M 354.2753994046039 268 H 355.83482011084834 M 354.2753994046039 264 v 8 M 355.83482011084834 264 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="364.83482011084834" y="273" font-size="14" font-weight="normal">1.06×</text>
+<rect x="493.0" y="259" width="185.9603076923077" height="18" rx="3" fill="#264784"/>
+<path d="M 676.0360209143712 268 H 680.4188736233193 M 676.0360209143712 264 v 8 M 680.4188736233193 264 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="689.4188736233193" y="273" font-size="14" font-weight="normal">1.06×</text>
+<rect x="816.0" y="259" width="195.624" height="18" rx="3" fill="#264784"/>
+<path d="M 1011.5190962319073 268 H 1012.990151176558 M 1011.5190962319073 264 v 8 M 1012.990151176558 264 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="1021.990151176558" y="273" font-size="14" font-weight="normal">1.12×</text>
+<path d="M 345.38461538461536 158 v 124" stroke="#909baa" stroke-dasharray="4 3"/>
+<path d="M 668.3846153846154 158 v 124" stroke="#909baa" stroke-dasharray="4 3"/>
+<path d="M 991.3846153846154 158 v 124" stroke="#909baa" stroke-dasharray="4 3"/>
+<text x="26" y="332" font-size="17" font-weight="bold">Batch 8</text>
+<text x="26" y="369" font-size="15" font-weight="normal">serial</text>
+<rect x="170.0" y="355" width="39.884301862205675" height="18" rx="3" fill="#475569"/>
+<path d="M 208.79494548355774 364 H 211.0449507774582 M 208.79494548355774 360 v 8 M 211.0449507774582 360 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="220.0449507774582" y="369" font-size="14" font-weight="normal">1.00×</text>
+<rect x="493.0" y="355" width="39.884301862205675" height="18" rx="3" fill="#475569"/>
+<path d="M 532.8608811818369 364 H 533.0204714486819 M 532.8608811818369 360 v 8 M 533.0204714486819 360 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="542.0204714486819" y="369" font-size="14" font-weight="normal">1.00×</text>
+<rect x="816.0" y="355" width="39.884301862205675" height="18" rx="3" fill="#475569"/>
+<path d="M 855.7540157687386 364 H 856.7503579858817 M 855.7540157687386 360 v 8 M 856.7503579858817 360 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="865.7503579858817" y="369" font-size="14" font-weight="normal">1.00×</text>
+<text x="26" y="400" font-size="15" font-weight="normal">lru</text>
+<rect x="170.0" y="386" width="47.29480514820349" height="18" rx="3" fill="#467c96"/>
+<path d="M 217.0000389768784 395 H 217.52524697876197 M 217.0000389768784 391 v 8 M 217.52524697876197 391 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="226.52524697876197" y="400" font-size="14" font-weight="normal">1.19×</text>
+<rect x="493.0" y="386" width="49.177344196099604" height="18" rx="3" fill="#467c96"/>
+<path d="M 541.7290124656873 395 H 542.5112401557848 M 541.7290124656873 391 v 8 M 542.5112401557848 391 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="551.5112401557848" y="400" font-size="14" font-weight="normal">1.23×</text>
+<rect x="816.0" y="386" width="91.84158189810101" height="18" rx="3" fill="#467c96"/>
+<path d="M 906.9333795661429 395 H 908.8097443773319 M 906.9333795661429 391 v 8 M 908.8097443773319 391 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="917.8097443773319" y="400" font-size="14" font-weight="normal">2.30×</text>
+<text x="26" y="431" font-size="15" font-weight="normal">group</text>
+<rect x="170.0" y="417" width="77.30774229951325" height="18" rx="3" fill="#007d70"/>
+<path d="M 246.64236374076512 426 H 247.83511480885943 M 246.64236374076512 422 v 8 M 247.83511480885943 422 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="256.83511480885943" y="431" font-size="14" font-weight="normal">1.94×</text>
+<rect x="493.0" y="417" width="103.90658321141822" height="18" rx="3" fill="#007d70"/>
+<path d="M 596.2569098003783 426 H 597.0198124689693 M 596.2569098003783 422 v 8 M 597.0198124689693 422 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="606.0198124689693" y="431" font-size="14" font-weight="normal">2.61×</text>
+<rect x="816.0" y="417" width="195.3931948229456" height="18" rx="3" fill="#007d70"/>
+<path d="M 1009.7417518248175 426 H 1015.9403883920435 M 1009.7417518248175 422 v 8 M 1015.9403883920435 422 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="1024.9403883920436" y="431" font-size="14" font-weight="normal">4.90×</text>
+<text x="26" y="462" font-size="15" font-weight="normal">combined</text>
+<rect x="170.0" y="448" width="75.97161818712937" height="18" rx="3" fill="#264784"/>
+<path d="M 245.67350352786121 457 H 248.15029499662506 M 245.67350352786121 453 v 8 M 248.15029499662506 453 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="257.15029499662506" y="462" font-size="14" font-weight="normal">1.90×</text>
+<rect x="493.0" y="448" width="100.68792005113824" height="18" rx="3" fill="#264784"/>
+<path d="M 593.6181983716328 457 H 597.5109719009596 M 593.6181983716328 453 v 8 M 597.5109719009596 453 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="606.5109719009596" y="462" font-size="14" font-weight="normal">2.52×</text>
+<rect x="816.0" y="448" width="227.91884299157434" height="18" rx="3" fill="#264784"/>
+<path d="M 1041.7707045919474 457 H 1044.0 M 1041.7707045919474 453 v 8 M 1044.0 453 v 8" stroke="#122334" stroke-width="1.5"/>
+<text x="1053.0" y="462" font-size="14" font-weight="normal">5.71×</text>
+<path d="M 209.8843018622057 347 v 124" stroke="#909baa" stroke-dasharray="4 3"/>
+<path d="M 532.8843018622057 347 v 124" stroke="#909baa" stroke-dasharray="4 3"/>
+<path d="M 855.8843018622057 347 v 124" stroke="#909baa" stroke-dasharray="4 3"/>
+<text x="26" y="533" font-size="14" font-weight="normal">Bars = median serial time / median method time. Whiskers use method min and max. Scale varies by batch.</text>
+</g></svg>

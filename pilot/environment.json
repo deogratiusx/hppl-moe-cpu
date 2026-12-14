@@ -1,0 +1,44 @@
+{
+  "args": {
+    "out": "pilot",
+    "mode": "gemma",
+    "split": "dev",
+    "methods": [
+      "serial",
+      "lru",
+      "group",
+      "combined"
+    ],
+    "workload": [
+      "mixed",
+      "half",
+      "shared"
+    ],
+    "batch": [
+      1,
+      8
+    ],
+    "steps": 6,
+    "slots": 8,
+    "repeat": 3
+  },
+  "revision": "archive",
+  "cpu": "Apple M5",
+  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "python": "3.12.14",
+  "numpy": "2.5.4",
+  "blas": [],
+  "atol": 2e-05,
+  "rtol": 2e-05,
+  "slot_mib": 22.6875,
+  "scripts": {
+    "controls.py": "2fb3181a253884d913fab5f277d079a32bcdcb7b5779f84b46516f860f2f58c4",
+    "core.py": "e4a42eee2df7d7cce1f9186768faa8b05068be3652906d8da9f211f677f4623e",
+    "bench.py": "ba75fb1cb07b155c66cdf8c8d51491c1be9c52b4eec035797294d02494f8277f",
+    "make_oracle.py": "765d0a9131943b0314aa8f86bd75d71649b084610a82b96fe07ae36331a35753",
+    "make_trace.py": "0205165984f10a485b73a6f3e5a798edfa3e936187967f8c133b53807db82aaa",
+    "weights.py": "c44321183e4c9c7e979dbbee89b21b6d493d21cc66fda71f1c8c2c5b8134795f",
+    "source.py": "d8a5ccad124cb1066024eec0aa576e6a5ce84118e55c8d7b2a0b7f71bb227198",
+    "report.py": "d0b22d5f5298687c707f29d8248dd664c324535f8e08c3207df1c1c21cb1b860"
+  }
+}

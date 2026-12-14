@@ -1,0 +1,6 @@
+{
+    "gate_up_proj": "4955b6e9b59d5be04d043e940b0d8295eef50573a09929ae6b5cea856c9acfb4",
+    "down_proj": "9c8d471b19eb257dd7fff8d8f45b3762e214830efb9e25ea9ba0a24f6917ed95",
+    "trace.npz": "10bbd1b337b79483d10ca2c0023ec2aeaa74c2106fe9caf2e1c5bd4f8194a257",
+    "oracle.npz": "208950ff11f97ef33cef665dd5acfdc6ea31752452d0c491297e711a3eba6a59"
+}
