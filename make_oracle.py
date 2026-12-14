@@ -12,17 +12,21 @@ from make_trace import small_file
 
 
 @torch.inference_mode()
-def run():
+def run(root=ROOT, banks=None):
     torch.set_num_threads(2)
     config = Gemma4TextConfig(
-        **json.loads(small_file("config.json").read_text())["text_config"]
+        **json.loads(
+            (
+                small_file("config.json") if root == ROOT else root / "config.json"
+            ).read_text()
+        )["text_config"]
     )
     config._experts_implementation = "eager"
-    with np.load(ROOT / "trace.npz", allow_pickle=False) as data:
+    with np.load(root / "trace.npz", allow_pickle=False) as data:
         x = torch.from_numpy(data["inputs"])
         ids = torch.from_numpy(data["ids"].astype("int64"))
         gates = torch.from_numpy(data["gates"])
-    weights = load_weights("gemma")
+    weights = load_weights("gemma") if banks is None else banks
     # Compact only the expert axis. The ordered active indices preserve expert loop order.
     result = []
     for vectors, chosen, coefficients in zip(x, ids, gates):
@@ -38,7 +42,7 @@ def run():
     values = np.stack(result)
     if not np.isfinite(values).all():
         raise ValueError("invalid reference")
-    np.savez_compressed(ROOT / "oracle.npz", values=values)
+    np.savez_compressed(root / "oracle.npz", values=values)
     print(values.shape, "max magnitude", float(np.max(np.abs(values))))
 
 

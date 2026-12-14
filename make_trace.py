@@ -42,7 +42,7 @@ def sentences():
     return [s + tail for s in items] + [prefix + s + tail for s in items]
 
 
-def get_vectors(ids, offset, header):
+def get_vectors(ids, offset, header, read=get):
     info = header["model.language_model.embed_tokens.weight"]
     assert info["dtype"] == "BF16" and info["shape"] == [262144, D]
     base = offset + info["data_offsets"][0]
@@ -55,7 +55,7 @@ def get_vectors(ids, offset, header):
             spans[-1].append(i)
 
     def rows(span):
-        raw = get(base + span[0] * 2 * D, (span[-1] - span[0] + 1) * 2 * D)
+        raw = read(base + span[0] * 2 * D, (span[-1] - span[0] + 1) * 2 * D)
         matrix = np.frombuffer(raw, dtype="<u2").reshape(-1, D)
         return {i: matrix[i - span[0]] for i in span}
 
@@ -66,10 +66,8 @@ def get_vectors(ids, offset, header):
     return np.stack([vectors[i] for i in ids.ravel()]).reshape(*ids.shape, D)
 
 
-def run():
-    offset, header = metadata()
-    cfg = json.loads(small_file("config.json").read_text())["text_config"]
-    tokenizer = Tokenizer.from_file(str(small_file("tokenizer.json")))
+def tokenize(cfg, tokenizer_path):
+    tokenizer = Tokenizer.from_file(str(tokenizer_path))
     # Causal forward of the first 32 positions only.
     ids = np.array(
         [
@@ -80,11 +78,32 @@ def run():
         dtype=np.int32,
     )
     assert ids.shape == (16, 32)
+    return ids
+
+
+def run():
+    offset, header = metadata()
+    cfg = json.loads(small_file("config.json").read_text())["text_config"]
+    ids = tokenize(cfg, small_file("tokenizer.json"))
     embeddings = get_vectors(ids, offset, header)
     print("loaded token rows", len(np.unique(ids)), flush=True)
     lo = header[LAYER + "input_layernorm.weight"]["data_offsets"][0]
     hi = header[LAYER + "self_attn.v_proj.weight"]["data_offsets"][1]
     raw = get(offset + lo, hi - lo)
+
+    def read_tensor(key):
+        info = header[key]
+        start, end = info["data_offsets"]
+        if info["dtype"] != "BF16":
+            raise ValueError("expected BF16")
+        return np.frombuffer(raw[start - lo : end - lo], dtype="<u2").reshape(
+            info["shape"]
+        )
+
+    forward(cfg, ids, embeddings, read_tensor, ROOT / "trace.npz")
+
+
+def forward(cfg, ids, embeddings, read_tensor, file):
     import torch
 
     torch.set_num_threads(2)
@@ -103,13 +122,7 @@ def run():
         prefix = LAYER + name + "."
         state = {}
         for key in obj.state_dict():
-            info = header[prefix + key]
-            start, end = info["data_offsets"]
-            if info["dtype"] != "BF16":
-                raise ValueError("expected BF16")
-            arr = np.frombuffer(raw[start - lo : end - lo], dtype="<u2").reshape(
-                info["shape"]
-            )
+            arr = read_tensor(prefix + key)
             state[key] = torch.from_numpy(arr.copy()).view(torch.bfloat16).float()
         obj.load_state_dict(state, strict=True)
         return obj.eval()
@@ -136,7 +149,6 @@ def run():
         _, gates, expert = router(hidden)
         inputs = norm("pre_feedforward_layernorm_2")(hidden)
         assert torch.isfinite(inputs).all() and torch.isfinite(gates).all()
-        file = ROOT / "trace.npz"
         np.savez_compressed(
             file,
             tokens=ids,

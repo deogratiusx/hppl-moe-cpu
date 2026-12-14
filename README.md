@@ -1,8 +1,10 @@
-# Expert reuse on CPU · Gemma 4
+# Expert reuse on CPU · Gemma 4 и MedGemma 2
 
 **Как посчитать те же ответы восьми экспертов быстрее, если память ограничена?** Учебное исследование для High Performance Python Lab, команда из трёх человек.
 
 [Открыть в Google Colab на CPU](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/main/colab.ipynb) · [Протокол измерений](PROTOCOL.md) · [Инструкции агенту](AGENTS.md) · [Защита](TALK.md)
+
+**Две модели.** Для разработки используем открытую Gemma 4. После слияния координатор повторяет тот же эксперимент на [MedGemma 2 26B-A4B-it](MEDGEMMA.md) при наличии доступа. Модули A, B и C получают одинаковый интерфейс. Участникам не нужно скачивать медицинские веса или передавать друг другу ключи.
 
 ## На пальцах
 

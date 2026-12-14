@@ -27,7 +27,7 @@ from threadpoolctl import threadpool_info, threadpool_limits
 
 import controls
 from core import Store, load_weights, replay, selection, tiny
-from source import ROOT, CACHE
+from source import ROOT, CACHE, MED_DIR, MEDGEMMA, MED_REV, GEMMA, REV
 from weights import SPECS, sha
 
 ATOL = 2e-5
@@ -41,14 +41,25 @@ CONTROLS = {
 TEAM = ("a_cache", "b_group", "c_parallel")
 
 
-def verify_files():
-    expected = json.loads((ROOT / "checksums.json").read_text())
+def verify_files(mode):
+    medical = mode == "medgemma"
+    root = MED_DIR if medical else ROOT
+    bank = root if medical else CACHE
+    command = "prepare_medgemma.py" if medical else "weights.py"
+    manifest = root / "checksums.json"
+    if not manifest.exists():
+        raise ValueError(f"Prepare {mode} first with python {command}")
+    expected = json.loads(manifest.read_text())
+    if medical and (expected.get("repo"), expected.get("revision")) != (
+        MEDGEMMA,
+        MED_REV,
+    ):
+        raise ValueError("Incorrect MedGemma revision")
     for key in (*SPECS, "trace.npz", "oracle.npz"):
-        p = CACHE / (key + ".bin") if key in SPECS else ROOT / key
+        p = bank / (key + ".bin") if key in SPECS else root / key
         if not p.is_file() or sha(p) != expected[key]:
-            raise ValueError(
-                f"Check file {p}. Run python weights.py for missing weights."
-            )
+            raise ValueError(f"Check file {p}. Run python {command} for missing files.")
+    return root, expected
 
 
 def validate(y, gold):
@@ -109,14 +120,16 @@ def run(args):
         else importlib.import_module(name).solve
         for name in args.methods
     }
-    if args.mode == "gemma":
-        verify_files()
-        oracle = np.load(ROOT / "oracle.npz", allow_pickle=False)["values"]
+    if args.mode != "tiny":
+        root, hashes = verify_files(args.mode)
+        oracle = np.load(root / "oracle.npz", allow_pickle=False)["values"]
     packed = load_weights(args.mode)
     store = Store(packed, args.slots)
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=False)
     details = describe(args)
+    if args.mode != "tiny":
+        details["model"] = {"repo": GEMMA, "revision": REV, **hashes}
     details["slot_mib"] = store.size_bytes / args.slots / 2**20
     details["scripts"] = {f.name: sha(f) for f in ROOT.glob("*.py")}
     (folder / "environment.json").write_text(json.dumps(details, indent=2))
@@ -141,8 +154,8 @@ def run(args):
         writer.writerow(fields)
         for workload in args.workload:
             for batch in args.batch:
-                if args.mode == "gemma":
-                    case = replay(workload, batch, args.steps, args.split)
+                if args.mode != "tiny":
+                    case = replay(workload, batch, args.steps, args.split, root)
                     gold = oracle[
                         selection(workload, batch, args.steps, args.split)
                     ].swapaxes(0, 1)
@@ -195,7 +208,7 @@ def run(args):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--out", required=True)
-    p.add_argument("--mode", choices=("tiny", "gemma"), default="tiny")
+    p.add_argument("--mode", choices=("tiny", "gemma", "medgemma"), default="tiny")
     p.add_argument("--split", choices=("dev", "test"), default="dev")
     p.add_argument(
         "--methods", nargs="+", choices=[*CONTROLS, *TEAM], default=list(CONTROLS)

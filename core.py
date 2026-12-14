@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import numpy as np
 
-from source import CACHE, ROOT
+from source import CACHE, ROOT, MED_DIR
 from weights import SPECS
 
 
@@ -35,10 +35,10 @@ def selection(workload, batch, steps, split):
     return order[workload][:batch], slice(start, start + steps)
 
 
-def replay(workload, batch, steps, split):
+def replay(workload, batch, steps, split, root=ROOT):
     """Fixed positions from independent sequences. Only the prompt text changes."""
     rows, positions = selection(workload, batch, steps, split)
-    with np.load(ROOT / "trace.npz", allow_pickle=False) as archive:
+    with np.load(root / "trace.npz", allow_pickle=False) as archive:
 
         def select(name):
             values = archive[name][rows, positions]
@@ -77,8 +77,12 @@ def load_weights(mode):
             as_bf16(rng.standard_normal(shape, dtype=np.float32) / 10)
             for shape in ((16, 128, 128), (16, 128, 64))
         )
+    return map_banks(MED_DIR if mode == "medgemma" else CACHE)
+
+
+def map_banks(folder):
     return tuple(
-        np.memmap(CACHE / (key + ".bin"), dtype="<u2", mode="r", shape=shape)
+        np.memmap(folder / (key + ".bin"), dtype="<u2", mode="r", shape=shape)
         for key, shape in SPECS.items()
     )
 

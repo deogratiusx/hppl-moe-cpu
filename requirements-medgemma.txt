@@ -1,0 +1,6 @@
+-r requirements.txt
+requests>=2.32,<3
+huggingface-hub>=1.31,<3
+transformers==5.20.2
+tokenizers==0.23.3
+torch>=2.6,<3

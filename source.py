@@ -7,7 +7,11 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
 REV = "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
-URL = f"https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/{REV}/"
+GEMMA = "google/gemma-4-26B-A4B-it"
+MEDGEMMA = "google/medgemma-2-26B-A4B-it"
+MED_REV = "7b3cfd24a9016d61812993108993b225c840f38e"
+MED_DIR = CACHE / "medgemma" / MED_REV
+URL = f"https://huggingface.co/{GEMMA}/resolve/{REV}/"
 SHARD = "model-00001-of-00002.safetensors"
 LAYER = "model.language_model.layers.0."
 N = 128
