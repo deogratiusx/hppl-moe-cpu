@@ -155,6 +155,26 @@ class Reader:
         return digest
 
 
+def compare_routes(root):
+    with (
+        np.load(root / "trace.npz") as trace,
+        np.load(ROOT / "trace.npz") as base_trace,
+    ):
+        # Descriptive comparison on dev positions only. Ignore the order of top-k.
+        ix = np.s_[:, 1:13]
+        match = trace["tokens"][ix] == base_trace["tokens"][ix]
+        print("Matching token IDs on dev:", int(match.sum()), "/", match.size)
+        if match.all():
+            a = trace["ids"][ix]
+            b = base_trace["ids"][ix]
+            shared = (a[..., None] == b[..., None, :]).any(axis=-1)
+            overlap = shared.mean()
+            print(f"Mean top-8 overlap with Gemma on dev: {overlap:.2%}")
+            print(
+                f"Positions with changed expert sets: {(~shared.all(axis=-1)).sum()} / {match.size}"
+            )
+
+
 def prepare(public=False, check=False):
     if public:
         repo, revision, root = GEMMA, REV, CACHE / "public-check" / REV
@@ -166,6 +186,7 @@ def prepare(public=False, check=False):
         from bench import verify_files
 
         verify_files("medgemma")
+        compare_routes(root)
         print("Existing local MedGemma data verified. Ready for offline use.")
         return
     reader = Reader(repo, revision, root)
@@ -210,19 +231,7 @@ def prepare(public=False, check=False):
                         np.testing.assert_allclose(
                             original[key], current[key], rtol=2e-5, atol=2e-5
                         )
-    with (
-        np.load(root / "trace.npz") as trace,
-        np.load(ROOT / "trace.npz") as base_trace,
-    ):
-        # Descriptive comparison on dev positions only. Ignore the order of top-k.
-        ix = np.s_[:, 1:13]
-        match = trace["tokens"][ix] == base_trace["tokens"][ix]
-        print("Matching token IDs on dev:", int(match.sum()), "/", match.size)
-        if match.all():
-            a = trace["ids"][ix]
-            b = base_trace["ids"][ix]
-            overlap = (a[..., None] == b[..., None, :]).any(axis=-1).mean()
-            print(f"Mean top-8 overlap with Gemma on dev: {overlap:.2%}")
+    compare_routes(root)
     tmp = manifest.with_suffix(".tmp")
     tmp.write_text(json.dumps(hashes, indent=2))
     os.replace(tmp, manifest)

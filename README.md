@@ -61,7 +61,7 @@ python plot.py runs/dev1
 
 ## Почему именно эта модель
 
-[MedGemma 2 26B-A4B](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) использует архитектуру Gemma 4. Для доступа к [медицинским весам](https://huggingface.co/google/medgemma-2-26B-A4B-it) требуется принять условия Google. Чтобы любой участник и проверяющий мог запустить код, используем [открытый чекпойнт Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52). Распределение экспертов у медицинской версии может отличаться.
+[MedGemma 2 26B-A4B](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) использует архитектуру Gemma 4. Для доступа к [медицинским весам](https://huggingface.co/google/medgemma-2-26B-A4B-it) требуется принять условия Google. Чтобы любой участник и проверяющий мог запустить код, используем [открытый чекпойнт Gemma 4 26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52). В [предварительной проверке MedGemma 2](MEDGEMMA.md) на тех же входных токенах изменился состав экспертов в 47 из 192 позиций первого слоя. Таблица времени выше относится к открытой Gemma 4.
 
 Измеряем только ветвь выбранных экспертов в первом текстовом слое. Входы и маршруты получены на вымышленных русскоязычных фразах. Время attention, маршрутизатора, общей плотной ветви, остальных слоёв и генерации сюда не входит. [Подробности воспроизведения](PROTOCOL.md).
 
