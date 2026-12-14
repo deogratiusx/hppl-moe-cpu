@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1164" height="556" viewBox="0 0 1164 556">
 <rect width="100%" height="100%" fill="#f7fafc"/>
 <g font-family="Arial, Helvetica, sans-serif" fill="#192d42">
-<text x="26" y="40" font-size="26" font-weight="bold">Expert reuse on CPU</text>
+<text x="26" y="40" font-size="26" font-weight="bold">Gemma 4 26B-A4B-it · Layer 0 · Reference · Expert reuse on CPU</text>
 <text x="26" y="70" font-size="17" font-weight="normal">Speedup vs serial  /  higher is faster  /  dashed line = 1×</text>
 <text x="170.0" y="108" font-size="16" font-weight="bold">MIXED</text>
 <text x="493.0" y="108" font-size="16" font-weight="bold">HALF</text>

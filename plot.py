@@ -1,5 +1,6 @@
 """Plot matched speedups with raw repeat ranges. No graphics packages required."""
 
+import json
 import sys
 from pathlib import Path
 from report import summarize
@@ -38,7 +39,13 @@ def plot(folder):
             f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}">{value}</text>'
         )
 
-    label(26, 40, "Expert reuse on CPU", 26, True)
+    mode = json.loads((folder / "environment.json").read_text())["args"]["mode"]
+    model = {
+        "medgemma": "MedGemma 2 26B-A4B-it · Layer 0",
+        "gemma": "Gemma 4 26B-A4B-it · Layer 0 · Reference",
+        "tiny": "Synthetic test",
+    }[mode]
+    label(26, 40, f"{model} · Expert reuse on CPU", 26, True)
     label(26, 70, "Speedup vs serial  /  higher is faster  /  dashed line = 1×", 17)
     key = {(r["batch"], r["workload"], r["method"]): r for r in table}
     for i, load in enumerate(loads):

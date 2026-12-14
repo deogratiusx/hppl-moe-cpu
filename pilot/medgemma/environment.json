@@ -1,0 +1,55 @@
+{
+  "args": {
+    "out": "runs/medical-dev",
+    "mode": "medgemma",
+    "split": "dev",
+    "methods": [
+      "serial",
+      "lru",
+      "group",
+      "combined"
+    ],
+    "workload": [
+      "mixed",
+      "half",
+      "shared"
+    ],
+    "batch": [
+      1,
+      8
+    ],
+    "steps": 6,
+    "slots": 8,
+    "repeat": 3
+  },
+  "revision": "3a8fe2919443eee4c2ade2f238f89b4331c676ca",
+  "cpu": "Apple M5",
+  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "python": "3.12.14",
+  "numpy": "2.5.4",
+  "blas": [],
+  "atol": 2e-05,
+  "rtol": 2e-05,
+  "model": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "slot_mib": 22.6875,
+  "scripts": {
+    "controls.py": "2fb3181a253884d913fab5f277d079a32bcdcb7b5779f84b46516f860f2f58c4",
+    "plot.py": "b8d96d19c276ee7101dcae5cfdbbf79c46f64802dc51f10f733c536268cf9722",
+    "prepare_medgemma.py": "b8cfff75f0289806239ab83018b8d8c58acaaf0400b3223c5e4f8eb130ee07ad",
+    "core.py": "84a70319c03c38c1a9b52623dbd873b499284de0825a8c021c1be2fb51650ffc",
+    "bench.py": "811d4a7022b0103e7f579674c62a784dcb619ad706d535ed055b0f380dbd1528",
+    "make_oracle.py": "421beaefaafbdaecd99d832de9d53aa004ddd097e97e81d021e849e948da2948",
+    "make_trace.py": "5e3761c122f0a10f7758d548fe43e75393215223846debc4c8b50c787344ac73",
+    "test_models.py": "a552111f377584cd46e60cc16fe7265e46cd73f6761c6aa6d1288712b94e9daf",
+    "weights.py": "c44321183e4c9c7e979dbbee89b21b6d493d21cc66fda71f1c8c2c5b8134795f",
+    "source.py": "b12b8a3c5a63da133a65fcde3f291acf32c1b62c5f83f6ebc96666d5f86c8b5b",
+    "report.py": "d0b22d5f5298687c707f29d8248dd664c324535f8e08c3207df1c1c21cb1b860"
+  }
+}
