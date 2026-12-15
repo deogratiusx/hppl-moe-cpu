@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 
 import numpy as np
+
 from core import project, reduce_slots
 
 # Milliseconds on the development CPU, fitted in results/C/calibrate.py.
@@ -45,10 +46,10 @@ def run_batch(slot, jobs, store, x, partial):
 
 
 def solve(case, store):
-    workers = min(int(os.getenv("MOE_WORKERS", "4")), store.capacity)
+    workers = min(int(os.getenv("MOE_WORKERS", "8")), store.capacity)
     if workers < 1:
         raise ValueError("MOE_WORKERS and slot capacity must be positive")
-    schedule = os.getenv("MOE_SCHEDULE", "balanced")
+    schedule = os.getenv("MOE_SCHEDULE", "round_robin")
     output = np.empty_like(case.x)
     partial = np.empty((*case.ids.shape[1:], case.x.shape[-1]), dtype=np.float32)
     with (

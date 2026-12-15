@@ -48,9 +48,9 @@ class ThreadTests(unittest.TestCase):
         with (
             patch.dict(os.environ, MOE_WORKERS="2"),
             patch.object(c, "project", side_effect=RuntimeError("worker")),
+            self.assertRaisesRegex(RuntimeError, "worker"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "worker"):
-                c.solve(tiny("mixed", 1, 1, "dev"), Store(load_weights("tiny"), 2))
+            c.solve(tiny("mixed", 1, 1, "dev"), Store(load_weights("tiny"), 2))
 
 
 if __name__ == "__main__":

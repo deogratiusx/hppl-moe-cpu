@@ -54,7 +54,7 @@ def profile(folder, args):
                         for rep in range(3):
                             records = [[] for _ in range(p)]
 
-                            def timed(slot, jobs, store, x, partial):
+                            def timed(slot, jobs, store, x, partial, records=records):
                                 start = perf_counter_ns()
                                 original(slot, jobs, store, x, partial)
                                 elapsed = (perf_counter_ns() - start) / 1e6
