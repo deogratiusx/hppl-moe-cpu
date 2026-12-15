@@ -1,0 +1,27 @@
+{
+  "verified": true,
+  "repo": "google/gemma-4-26B-A4B-it",
+  "revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+  "split": "dev",
+  "measurements": 45,
+  "summary_rows": 5,
+  "repeats": 9,
+  "steps": 6,
+  "max_abs_b": 2.384185791015625e-06,
+  "speedup_b8_vs_serial": {
+    "mixed": 1.3969
+  },
+  "full_dev": [
+    {
+      "workload": "mixed",
+      "batch": 8,
+      "steps": 12,
+      "expanded": 288,
+      "outputs": 270336,
+      "max_abs": 2.384185791015625e-06
+    }
+  ],
+  "max_abs_12_steps": 2.384185791015625e-06,
+  "sha256_verified": true,
+  "reference": "Transformers oracle.npz"
+}
