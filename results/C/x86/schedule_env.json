@@ -1,0 +1,26 @@
+[
+  {
+    "utc": "2026-12-15T23:44:09.516350+00:00",
+    "load": [
+      4.0166015625,
+      2.927734375,
+      1.64892578125
+    ],
+    "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "affinity": 2,
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  },
+  {
+    "utc": "2026-12-15T23:45:50.313655+00:00",
+    "load": [
+      4.88232421875,
+      3.46044921875,
+      1.9658203125
+    ],
+    "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "affinity": 2,
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  }
+]

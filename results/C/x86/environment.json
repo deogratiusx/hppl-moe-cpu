@@ -1,0 +1,130 @@
+{
+  "snapshots": [
+    {
+      "utc": "2026-12-15T23:36:45.460963+00:00",
+      "load": [
+        1.265625,
+        0.98388671875,
+        0.548828125
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    {
+      "utc": "2026-12-15T23:38:55.424306+00:00",
+      "load": [
+        2.916015625,
+        1.71728515625,
+        0.880859375
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    {
+      "utc": "2026-12-15T23:39:29.097435+00:00",
+      "load": [
+        3.35791015625,
+        1.98193359375,
+        1.00341796875
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    {
+      "utc": "2026-12-15T23:40:29.275298+00:00",
+      "load": [
+        3.52734375,
+        2.30029296875,
+        1.1767578125
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    {
+      "utc": "2026-12-15T23:42:36.515617+00:00",
+      "load": [
+        2.80615234375,
+        2.419921875,
+        1.36328125
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    {
+      "utc": "2026-12-15T23:43:08.889584+00:00",
+      "load": [
+        3.5859375,
+        2.64501953125,
+        1.47802734375
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    {
+      "utc": "2026-12-15T23:44:07.507869+00:00",
+      "load": [
+        4.36669921875,
+        2.9775390625,
+        1.658203125
+      ],
+      "cpu": "model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz",
+      "affinity": 2,
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    }
+  ],
+  "numba": "0.68.1",
+  "llvmlite": "0.50.0",
+  "model": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "python": "3.13.18",
+  "numpy": "2.5.4",
+  "machine": "x86_64",
+  "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "sources": {
+    "jit_kernel.py": "fb6e14879396a9859dc33472752e1d336d2877de3d18aeaa49e0e65405d4d714",
+    "native.py": "7b89aa2f248c2b17251d1b19878e3b358b9f8decea78ef0b67f09f41969da91a",
+    "measure.py": "390e1c3b0434ca2e52c5e31b2224465758ecf3bb7aa82960c1b704e6c08b4ac2",
+    "c_parallel.py": "24a7d34e18865d620c5d82d95ff87f8f3d490ebfbea89f573702c5476009d2d3",
+    "kernel.so": "2b0b948888c89447debad69876c6427d20415a414e80558c4460c6c4798440a5",
+    "avx2.cpp": "7475f1267e7faf572b9a7ffb25b214744479b729f4ac3368a0d7629dacd91a13"
+  },
+  "signatures": [
+    "(Array(float32, 2, 'C', False, aligned=True), Array(float32, 2, 'C', False, aligned=True))",
+    "(Array(float32, 2, 'C', True, aligned=True), Array(float32, 2, 'C', False, aligned=True))",
+    "(Array(float32, 2, 'C', False, aligned=True), Array(uint16, 2, 'C', True, aligned=True))",
+    "(Array(float32, 2, 'C', True, aligned=True), Array(uint16, 2, 'C', True, aligned=True))"
+  ],
+  "commit": "dae47e0ef9dca96d55f2b2d3a6e432e301e7ec04",
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "topology": "CPU NODE SOCKET CORE L1d:L1i:L2:L3 ONLINE\n  0    0      0    0 0:0:0:0          yes\n  1    0      0    0 0:0:0:0          yes\n",
+  "blas": [
+    {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libscipy_openblas",
+      "version": "0.3.34.106.0",
+      "threading_layer": "pthreads",
+      "architecture": "Haswell"
+    }
+  ]
+}

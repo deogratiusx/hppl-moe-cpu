@@ -1,0 +1,21 @@
+host,method,policy,median_ms
+Apple M5,fused,adaptive,39.7071
+Apple M5,fused,balanced,27.2881
+Apple M5,fused,round_robin,28.3887
+Apple M5,group,serial,263.9228
+Apple M5,jit_fused,adaptive,44.7525
+Apple M5,jit_fused,balanced,30.9404
+Apple M5,jit_fused,round_robin,31.4261
+Apple M5,numpy,adaptive,208.0778
+Apple M5,numpy,balanced,157.1949
+Apple M5,numpy,round_robin,156.6819
+Colab Xeon,fused,adaptive,230.6002
+Colab Xeon,fused,balanced,226.5149
+Colab Xeon,fused,round_robin,231.9196
+Colab Xeon,group,serial,1183.8235
+Colab Xeon,jit_fused,adaptive,290.9998
+Colab Xeon,jit_fused,balanced,293.1885
+Colab Xeon,jit_fused,round_robin,292.3238
+Colab Xeon,numpy,adaptive,1009.9937
+Colab Xeon,numpy,balanced,1093.2824
+Colab Xeon,numpy,round_robin,1031.1824
