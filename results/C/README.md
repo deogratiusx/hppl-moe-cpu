@@ -1,5 +1,7 @@
 # C · Потоки CPU в экспертной ветви MedGemma 2
 
+**[Основное сравнение на питании от сети · NumPy, Numba, C++](jit/README.md)** · [График](jit/scaling.png) · [Colab x86](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb). Используйте эту серию для защиты. Ниже сохранены предыдущие этапы.
+
 **[Новое ядро ARM NEON и повторное исследование масштабируемости](neon/README.md)** · [График](neon/scaling.png). На mixed B=8 лучшие медианы NumPy и Fused за шесть шагов составили 240,52 и 58,48 мс. Отдельное расширение для Apple M5. Основной командный запуск остаётся переносимым.
 
 **[Проверка решений Adaptive и разбор закона Амдала](review/README.md)** · [График для защиты](review/review.png)
