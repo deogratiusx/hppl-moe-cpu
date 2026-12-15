@@ -1,0 +1,21 @@
+{
+  "model": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "python": "3.12.14",
+  "numpy": "2.5.4",
+  "machine": "arm64",
+  "os": "26.7.3",
+  "sources": {
+    "kernel.cpp": "b671e75d1f8bbae463e420b311d1ed7545bb51e4ab6d4e842a5a616237caaa75",
+    "native.py": "7b89aa2f248c2b17251d1b19878e3b358b9f8decea78ef0b67f09f41969da91a",
+    "measure.py": "3d1f6be09c9b23ee1a9ecb21ec3c5fd5759e8cfbd9f6908717bc84483551ff31",
+    "c_parallel.py": "24a7d34e18865d620c5d82d95ff87f8f3d490ebfbea89f573702c5476009d2d3",
+    "kernel.dylib": "a2c74a489e856a6b2c6f596772a39a36490a5d6ad266a92a12cc68ad5bf84785"
+  }
+}

@@ -71,6 +71,10 @@ def run_batch(slot, jobs, store, x, partial):
 
 
 def solve(case, store):
+    return solve_with(case, store, run_batch)
+
+
+def solve_with(case, store, worker):
     workers = min(int(os.getenv("MOE_WORKERS", "8")), store.capacity)
     if workers < 1:
         raise ValueError("MOE_WORKERS and slot capacity must be positive")
@@ -83,10 +87,10 @@ def solve(case, store):
         for t, (x, ids, gates) in enumerate(case):
             batches = partition(ids, workers, schedule)
             if len(batches) == 1:
-                run_batch(0, batches[0], store, x, partial)
+                worker(0, batches[0], store, x, partial)
             else:
                 futures = [
-                    pool.submit(run_batch, j, jobs, store, x, partial)
+                    pool.submit(worker, j, jobs, store, x, partial)
                     for j, jobs in enumerate(batches)
                 ]
                 for future in futures:
