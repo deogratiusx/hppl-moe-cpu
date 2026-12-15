@@ -15,7 +15,7 @@ class ThreadTests(unittest.TestCase):
             store = Store(load_weights("tiny"), 4)
             expected = controls.group(case, store)
             count = sum(store.counts)
-            for schedule in ("balanced", "round_robin"):
+            for schedule in ("balanced", "round_robin", "adaptive"):
                 for p in (1, 2, 4, 8):
                     with (
                         self.subTest(workload=workload, schedule=schedule, workers=p),
@@ -28,12 +28,16 @@ class ThreadTests(unittest.TestCase):
                             bench.validate(c.solve(case, store), expected)
                             self.assertEqual(sum(store.counts), count)
                             self.assertEqual(
-                                sum(v > 0 for v in store.counts), min(p, 4)
+                                sum(v > 0 for v in store.counts),
+                                max(
+                                    len(c.partition(ids, min(p, 4), schedule))
+                                    for ids in case.ids
+                                ),
                             )
 
     def test_assignments(self):
         ids = tiny("half", 8, 1, "dev").ids[0]
-        for mode in ("balanced", "round_robin"):
+        for mode in ("balanced", "round_robin", "adaptive"):
             batches = c.partition(ids, 4, mode)
             owners = [e for batch in batches for e, _ in batch]
             self.assertCountEqual(owners, set(ids.flat))
@@ -43,6 +47,14 @@ class ThreadTests(unittest.TestCase):
             self.assertCountEqual(
                 targets, [(i, k, ids[i, k]) for i in range(8) for k in range(8)]
             )
+
+    def test_adaptive_limits_and_decisions(self):
+        # 8 equal groups fill all lanes. 18 leave a costly third wave on 8 lanes.
+        for n, expected in ((8, 8), (18, 2)):
+            jobs = [(i, [(i, 0)]) for i in range(n)]
+            self.assertEqual(len(c.adaptive(jobs, 8)), expected)
+            self.assertEqual(len(c.adaptive(jobs, 1)), 1)
+            self.assertLessEqual(len(c.adaptive(jobs, 3)), 3)
 
     def test_worker_errors_propagate(self):
         with (

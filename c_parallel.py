@@ -21,17 +21,42 @@ def partition(ids, workers, schedule):
     count = min(workers, len(jobs))
     if schedule == "round_robin":
         return [jobs[j::count] for j in range(count)]
-    if schedule != "balanced":
-        raise ValueError("MOE_SCHEDULE must be round_robin or balanced")
+    if schedule not in ("balanced", "adaptive"):
+        raise ValueError("MOE_SCHEDULE must be round_robin, balanced or adaptive")
+    jobs.sort(key=lambda job: -len(job[1]))
+    if schedule == "balanced":
+        return assign(jobs, count)[0]
+    return adaptive(jobs, count)
 
-    # Longest estimated processing time first. Stable ties follow router order.
+
+# Measured wall time / estimated critical path, dev positions 1–6 on M5.
+# Reproduce with results/C/compare.py. Includes contention and dispatch.
+TIME_FACTORS = {1: 0.898651, 2: 1.519813, 4: 3.320450, 8: 5.375567}
+
+
+def adaptive(jobs, limit):
+    """Choose active batches from current router assignments only."""
+    best_time = float("inf")
+    best = None
+    for p, factor in TIME_FACTORS.items():
+        if p > limit:
+            continue
+        batches, longest = assign(jobs, p)
+        predicted = factor * longest
+        if predicted < best_time:
+            best, best_time = batches, predicted
+    return best
+
+
+def assign(jobs, count):
+    """Greedy assignment for jobs already sorted by decreasing size."""
     loads = [0.0] * count
     batches = [[] for _ in loads]
-    for expert, pairs in sorted(jobs, key=lambda job: -len(job[1])):
+    for expert, pairs in jobs:
         j = min(range(count), key=loads.__getitem__)
         batches[j].append((expert, pairs))
         loads[j] += FIXED_MS + ROW_MS * len(pairs)
-    return batches
+    return batches, max(loads)
 
 
 def run_batch(slot, jobs, store, x, partial):
@@ -57,7 +82,7 @@ def solve(case, store):
     ) as pool:
         for t, (x, ids, gates) in enumerate(case):
             batches = partition(ids, workers, schedule)
-            if pool is None:
+            if len(batches) == 1:
                 run_batch(0, batches[0], store, x, partial)
             else:
                 futures = [

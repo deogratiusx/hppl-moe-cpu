@@ -1,0 +1,18 @@
+{
+  "numpy": "2.5.4",
+  "blas": "accelerate",
+  "pools": [],
+  "cpu_count": 10,
+  "machdep.cpu.brand_string": "Apple M5",
+  "hw.memsize": "17179869184",
+  "hw.perflevel0.name": "Super",
+  "hw.perflevel0.physicalcpu": "4",
+  "hw.perflevel0.l1dcachesize": "131072",
+  "hw.perflevel0.l2cachesize": "16777216",
+  "hw.perflevel0.cpusperl2": "4",
+  "hw.perflevel1.name": "Efficiency",
+  "hw.perflevel1.physicalcpu": "6",
+  "hw.perflevel1.l1dcachesize": "65536",
+  "hw.perflevel1.l2cachesize": "6291456",
+  "hw.perflevel1.cpusperl2": "6"
+}
