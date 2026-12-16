@@ -202,38 +202,66 @@ def grouping_plan():
 
 
 def eviction():
-    fig, ax = canvas(620, 367)
-    text(ax, 10, 26, "Recent requests", 15, INK, True, "left")
-    for i, e in enumerate([7, 7, 7, 2, 5]):
-        box(
-            ax,
-            211 + 80 * i,
-            2,
-            68,
-            51,
-            f"E{e}",
-            WARM if i == 4 else LIGHT,
-            RED if i == 4 else INK,
-        )
-    for x, t in [(248, "Before E5"), (508, "After E5")]:
-        text(ax, x, 105, t, 15, INK, True)
-    for y, policy, keep in [(145, "Recency", 2), (253, "Frequency", 7)]:
-        text(ax, 4, y + 38, policy, 15, INK, True, "left")
-        for i, e in enumerate([7, 2]):
-            box(
-                ax,
-                171 + 80 * i,
-                y,
-                76,
-                76,
-                f"E{e}",
-                FOCUS if e == keep else LIGHT,
-                BLUE if e == keep else INK,
-                16,
-            )
-        link(ax, (343, y + 38), (411, y + 38))
-        box(ax, 431, y, 76, 76, f"E{keep}", FOCUS, BLUE, 16)
-        box(ax, 511, y, 76, 76, "E5", WARM, RED, 16)
+    """Two independent toy examples and the switch used in CachePolicy.begin_step."""
+    fig, ax = canvas(1166, 444)
+    text(ax, 3, 21, "1. Recency vs. frequency", 17, INK, True, "left")
+    text(
+        ax,
+        605,
+        21,
+        "2. Aging reduces the influence of old requests",
+        16,
+        INK,
+        True,
+        "left",
+    )
+    text(ax, 3, 64, "Recent requests", 15, INK, False, "left")
+    for i, expert in enumerate([7, 7, 7, 2, 5]):
+        bg, ink = (WARM, RED) if i == 4 else (LIGHT, INK)
+        box(ax, 186 + 75 * i, 44, 66, 42, f"E{expert}", bg, ink, 15)
+    for y, rule, kept in [
+        (131, "LRU keeps the most recent expert", 2),
+        (226, "LFU keeps the most frequent expert", 7),
+    ]:
+        text(ax, 3, y - 21, rule, 15, INK, True, "left")
+        box(ax, 3, y, 109, 55, "E7", LIGHT, INK, 16)
+        box(ax, 122, y, 109, 55, "E2", LIGHT, INK, 16)
+        link(ax, (246, y + 27), (308, y + 27))
+        box(ax, 322, y, 109, 55, f"E{kept}", FOCUS, BLUE, 16)
+        box(ax, 442, y, 110, 55, "E5", WARM, RED, 16)
+
+    text(ax, 605, 63, "E1 receives no new requests.", 15, INK, False, "left")
+    count = 40
+    for i in range(4):
+        y = 100 + 37 * i
+        text(ax, 605, y, f"Step {4 * i}", 14, INK, False, "left")
+        ax.add_patch(Rectangle((715, y - 13), count * 9, 26, facecolor="#437B9D"))
+        text(ax, 1143, y, str(count), 15, INK, True, "right")
+        count //= 2
+    box(ax, 605, 241, 557, 42, fc=LIGHT, ec=LIGHT)
+    text(ax, 883, 262, "Every 4 steps, count = count // 2", 15, BLUE, True)
+
+    ax.plot([2, 1162], [304, 304], color="#CBD4DD", lw=1)
+    text(ax, 3, 331, "3. Adaptive switching", 17, INK, True, "left")
+    for x, condition, policy, bg, ink in [
+        (
+            3,
+            "All experts from the previous step fit in the cache",
+            "Use LRU",
+            FOCUS,
+            BLUE,
+        ),
+        (
+            594,
+            "The previous step needed more experts than slots",
+            "Use aging LFU",
+            WARM,
+            RED,
+        ),
+    ]:
+        box(ax, x, 357, 568, 84, fc=bg, ec=bg)
+        text(ax, x + 284, 379, condition, 14, ink)
+        text(ax, x + 284, 415, policy, 17, ink, True)
     save(fig, "eviction")
 
 
