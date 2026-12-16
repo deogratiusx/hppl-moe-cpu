@@ -89,7 +89,7 @@ def load(root, host):
 
 def write_csv(out, name, table):
     with (out / name).open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(table[0]))
+        writer = csv.DictWriter(stream, fieldnames=list(table[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(table)
 

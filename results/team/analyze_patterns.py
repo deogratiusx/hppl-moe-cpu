@@ -54,7 +54,7 @@ def main(root):
         ]:
             raise ValueError(f"Different counts at {key}")
     with (root / "patterns-summary.csv").open("w", newline="") as stream:
-        writer = csv.writer(stream)
+        writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(
             ("host", "workload", "method", "median_ms", "min_ms", "max_ms", *COUNTERS)
         )
