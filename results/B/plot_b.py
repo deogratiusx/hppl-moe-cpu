@@ -16,8 +16,8 @@ def plot(folder):
                 for r in csv.DictReader(f)}
     args = json.loads((folder / "environment.json").read_text())["args"]
     label = {
-        "tiny": "tiny · синтетические данные",
-        "gemma_routes_synthetic_weights": "Маршруты Gemma 4 · синтетические веса полного размера",
+        "tiny": "tiny · synthetic data",
+        "gemma_routes_synthetic_weights": "Gemma 4 routes · full-size synthetic weights",
         "medgemma": "MedGemma 2",
         "gemma": "Gemma 4",
     }[args["mode"]]
@@ -35,8 +35,8 @@ def plot(folder):
     fig, (left, right) = plt.subplots(1, 2, figsize=(12.4, 6.65))
     fig.subplots_adjust(left=.25, right=.96, top=.75, bottom=.17, wspace=.20)
     y = np.arange(len(cells))
-    fig.text(.04, .926, "Группировка экспертов на CPU", fontsize=22, weight="bold")
-    fig.text(.04, .865, f"{label}   /   dev    •    шагов {args['steps']}    •    повторов {args['repeat']}    •    медианы", fontsize=12, color=muted)
+    fig.text(.04, .926, "Expert grouping on CPU", fontsize=22, weight="bold")
+    fig.text(.04, .865, f"{label}   /   dev    •    steps {args['steps']}    •    repeats {args['repeat']}    •    medians", fontsize=12, color=muted)
     for ax in (left, right):
         ax.set_yticks(y)
         ax.set_ylim(len(cells)-.42, -.58)
@@ -47,14 +47,14 @@ def plot(folder):
         for pos in (2.5, 5.5):
             ax.axhline(pos, color="#d3dfe6")
         ax.axvline(1, lw=1.2, color="#607689", ls="--")
-    left.set_title("Ускорение к serial  ·  больше лучше", fontsize=12, weight="bold", pad=16, loc="left")
+    left.set_title("Speedup over serial  ·  higher is better", fontsize=12, weight="bold", pad=16, loc="left")
     left.set_yticklabels([f"B={b}    {w:<6}    R={r:.2f}" for (w, b),r in zip(cells,reuse)],
                          fontfamily="DejaVu Sans Mono", fontsize=10)
     left.set_xlim(0, max(3, speedup.max() * 1.23))
     left.barh(y, speedup, color=teal, height=.48)
     for i, value in enumerate(speedup):
         left.text(value+.07, i, f"{value:.2f}×", va="center", fontsize=10, color=teal, weight="bold")
-    right.set_title("Время к group  ·  меньше лучше", fontsize=12, weight="bold", pad=16, loc="left")
+    right.set_title("Time relative to group  ·  lower is better", fontsize=12, weight="bold", pad=16, loc="left")
     right.set_yticklabels([])
     lo, hi = min(.98, relative.min()), max(1.0, relative.max())
     span = hi - lo
@@ -66,8 +66,8 @@ def plot(folder):
     for i,value in enumerate(relative):
         right.text(value-.035*span, i, f"{100*value:.1f}%", ha="right", va="center",
                    fontsize=10, color=blue, weight="bold")
-    fig.text(.04,.07,"R = все назначения / сумма числа разных экспертов по шагам. При B=1 алгоритм пропускает сортировку.",fontsize=10.5)
-    fig.text(.04,.028,"100% означает равное время с group. Диапазоны повторов приведены в summary.csv.",fontsize=10.5,color=muted)
+    fig.text(.04,.07,"R = assignments / sum of distinct expert counts across steps. At B=1 the algorithm skips sorting.",fontsize=10.5)
+    fig.text(.04,.028,"100% means equal time to group. See summary.csv for repeat ranges.",fontsize=10.5,color=muted)
     fig.savefig(folder / "grouping.png", dpi=160)
     plt.close(fig)
 

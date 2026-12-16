@@ -1,74 +1,74 @@
-# MedGemma 2 · Как выбирать число потоков на каждом шаге
+# MedGemma 2 · Choosing the worker count at each step
 
-**На Apple M5 циклическая раздача с восемью работниками дала самую низкую суммарную задержку.** Адаптивный планировщик сократил затраты CPU относительно этого режима. По сравнению с двумя работниками выигрыш по времени оказался небольшим при заметно большем расходе CPU.
+**Eight round-robin workers had the lowest total latency on Apple M5.** Adaptive used less CPU time than this configuration. Compared with two workers it saved little elapsed time at a much higher CPU cost.
 
-![Сравнение времени ожидания и затрат CPU](comparison.png)
+![Elapsed time and CPU cost](comparison.png)
 
-[Пошаговая проверка решений Adaptive](../review/README.md) охватывает два запуска на тех же входах. В обоих запусках на всех 15 шагах с выбором двух задач медиана времени была меньше у восьми.
+The [step-level audit](../review/README.md) repeated the same inputs twice. In both runs eight tasks had a lower median on all 15 steps where Adaptive chose two.
 
-## Три планировщика на новых позициях
+## Three schedulers on new positions
 
-У всех вариантов одинаковые входы, 8 слотов FP32 и одинаковое число распаковок для каждого сценария. Измеряем шесть шагов первого слоя. В таблице — медианы по семи запускам для восьми разных запросов. CPU-мс суммируют процессорное время всех потоков процесса.
+Each variant used identical inputs, eight FP32 slots and the same expansion count per scenario. The table shows medians of seven runs for six steps in layer 0 with eight different prompts. CPU ms sum process time across threads.
 
-| Распределение | Время, мс | Q1–Q3, мс | CPU-мс |
+| Policy | Elapsed ms | Q1–Q3, ms | CPU ms |
 |---|---:|---:|---:|
-| Контроль group | 178,76 | 175,93–180,15 | 178,61 |
-| По кругу, 2 | 150,25 | 149,72–151,53 | 288,29 |
-| По кругу, 4 | 152,82 | 152,26–153,05 | 551,12 |
-| По кругу, 8 | **140,61** | 139,49–142,43 | 933,04 |
-| Балансировка, 8 | 141,24 | 140,06–142,90 | 923,94 |
-| Адаптивный, до 8 | 148,90 | 148,22–151,31 | 517,47 |
+| group control | 178.76 | 175.93–180.15 | 178.61 |
+| Round-robin, 2 | 150.25 | 149.72–151.53 | 288.29 |
+| Round-robin, 4 | 152.82 | 152.26–153.05 | 551.12 |
+| Round-robin, 8 | **140.61** | 139.49–142.43 | 933.04 |
+| Balanced, 8 | 141.24 | 140.06–142.90 | 923.94 |
+| Adaptive, up to 8 | 148.90 | 148.22–151.31 | 517.47 |
 
-Адаптивный выбрал 8, 2, 2, 8, 2, 2 задачи по шагам. Относительно циклического режима на 8 потоках задержка выросла на 5,9%, затраты CPU снизились на 44,5%. С двумя потоками интервалы времени перекрываются. При фиксированных двух работниках процессорного времени потребовалось на 44,3% меньше, чем при адаптивной схеме.
+Adaptive chose 8, 2, 2, 8, 2, 2 tasks across steps. Compared with eight round-robin workers latency grew 5.9% and CPU time fell 44.5%. The elapsed ranges overlap with two workers. Two fixed workers used 44.3% less CPU time than Adaptive.
 
-Если выполнить по одному пакету каждого из восьми сценариев и сложить их медианы, получим следующую оценку для равного веса сценариев.
+Summing medians across the eight scenarios gives each scenario equal weight.
 
-| Режим | Сумма времени, мс | Сумма CPU-мс |
+| Policy | Total elapsed ms | Total CPU ms |
 |---|---:|---:|
-| По кругу, 8 | 624,77 | 4104,65 |
-| Балансировка, 8 | 625,62 | 4120,74 |
-| Адаптивный | 652,50 | 2917,77 |
-| По кругу, 2 | 660,92 | 1276,40 |
+| Round-robin, 8 | 624.77 | 4104.65 |
+| Balanced, 8 | 625.62 | 4120.74 |
+| Adaptive | 652.50 | 2917.77 |
+| Round-robin, 2 | 660.92 | 1276.40 |
 
-Для минимальной задержки в общем тесте C сохраняем исходный выбор `round_robin` с лимитом 8. При дефиците CPU стоит проверить два потока под реальной конкурентной нагрузкой. Энергопотребление и число одновременных клиентов требуют отдельных измерений.
+For minimum latency in study C we retained `round_robin` with an eight-worker limit. With a tight CPU budget, test two workers under actual concurrent demand. Energy and simultaneous client capacity need separate measurements.
 
-## Как работает выбор
+## Decision rule
 
-1. На текущем шаге объединяем назначения по эксперту. Число уникальных ID задаёт количество групп, размер пакета влияет на число строк каждой группы.
-2. Сортируем группы один раз. Для каждого допустимого p из 1, 2, 4, 8 имитируем жадную балансировку. Лимит задают `MOE_WORKERS`, число слотов и число групп. Суммируем стоимость `1,05228 + 0,067762 × rows` в каждой задаче и берём самую длинную сумму L(p).
-3. Прогноз времени шага равен L(p) × k(p). Коэффициенты для четырёх вариантов равны 0,899, 1,520, 3,320 и 5,376. Они эмпирически учитывают конкуренцию и расходы на запуск задач. Выбираем минимальный прогноз. Пул общий на все шаги, число отправляемых задач меняется. При одной задаче расчёт идёт в вызывающем потоке.
-4. Например, для 18 одинаковых групп при p=8 на самую загруженную задачу приходится 3 группы, при p=2 — 9. С учётом коэффициентов оценки пропорциональны 16,13 и 13,68. Модель выбирает 2. Она может переоценивать конкуренцию на последней группе, когда часть работников уже завершила работу.
+1. Group assignments by expert at the current step. The number of distinct IDs determines group count. Batch size affects rows per group.
+2. Sort once and simulate greedy balancing for each permitted p among 1, 2, 4 and 8. Bound p by `MOE_WORKERS`, slots and group count. Sum `1.05228 + 0.067762 × rows` per task and take the largest sum L(p).
+3. Predict step time as L(p) × k(p). The empirical factors 0.899, 1.520, 3.320 and 5.376 capture contention and dispatch overhead. Choose the smallest prediction. Reuse the pool across steps and vary the submitted task count. A single task runs in the calling thread.
+4. With 18 equal groups, the busiest worker has three groups at p=8 and nine at p=2. The adjusted costs are proportional to 16.13 and 13.68. The model picks two. It may overestimate contention for the last group after some workers finish.
 
-[Калибровка](../compare.py) берёт старые [замеры balanced](../measurements.csv) на позициях dev 1–6. Для каждого p коэффициент — медиана по пяти сценариям отношения медианного времени solve к сумме L(p) за шесть шагов. Дублирующийся half при B=1 исключён. Скрипт проверяет коэффициенты перед запуском. Они привязаны к этому Mac. Смена платформы требует новой калибровки для локального подбора.
+[Calibration](../compare.py) uses earlier [Balanced timings](../measurements.csv) on dev positions 1–6. For each p the factor is the median across five scenarios of median solve time divided by the sum of L(p) over six steps. We excluded the duplicate half workload for B=1. The script checks factors before the run. Recalibrate on a new platform for local tuning.
 
-[Сравнение](comparison.csv) использует позиции dev 7–12 тех же текстов. Проверяем B=1, 4, 8 и три вида префиксов, исключая дубликат. На каждый сценарий приходится 8 фиксированных конфигураций, адаптивная и group. Порядок перемешан, один прогрев и семь повторов. Время выбора плана включено. Все 560 измерений прошли сверку с Transformers и проверку числа распаковок, максимальная абсолютная ошибка 7,16 × 10⁻⁷ с округлением вверх. [Сводка с решениями по шагам](summary.csv) · [Параметры](settings.json).
+The [comparison](comparison.csv) uses dev positions 7–12 of the same prompts with B=1, 4 and 8 and three prefix patterns, excluding the duplicate. Each scenario includes eight fixed configurations, Adaptive and group. We shuffle order, warm up once and time seven repeats including planning. All 560 measurements passed Transformers and expansion-count checks. Maximum absolute error was at most 7.16 × 10⁻⁷. [Per-step decisions](summary.csv) · [Settings](settings.json).
 
-## Память и BLAS
+## Memory and BLAS
 
-![Размер рабочего набора, потоковая скорость и влияние BLAS](hardware.png)
+![Working set, streaming throughput and BLAS effects](hardware.png)
 
-[Характеристики Mac](hardware.json) — 16 ГиБ общей памяти, 4 ядра Super с L1D 128 КиБ и общим L2 16 МиБ, 6 Efficiency с L1D 64 КиБ и общим L2 6 МиБ. Системное планирование выбирало ядра.
+The [Mac](hardware.json) has 16 GiB unified memory, four Super cores with 128 KiB L1D each and a shared 16 MiB L2, and six Efficiency cores with 64 KiB L1D each and a shared 6 MiB L2. The OS placed workers.
 
-**Кэши.** [238 измерений](memory.csv) охватывают копирование и точную операцию расширения BF16 → FP32 из Store.unpack на повторно используемых буферах. Рабочий набор — сумма размеров входа и выхода от 32 КиБ до 256 МиБ. При одном потоке от 8 до 32 МиБ скорость копирования падает с 165,3 до 114,3 ГБ/с, расширения — с 79,4 до 62,9 ГБ/с. Для одного эксперта обе матрицы суммарно занимают 34,03 МиБ с учётом двух форматов. Они обрабатываются по очереди. Малые буферы чувствительны к цене вызова NumPy. По этим кривым можно оценить влияние локальности, для точной частоты промахов нужны аппаратные счётчики.
+**Caches.** [238 measurements](memory.csv) cover copying and the exact BF16 → FP32 operation from Store.unpack using reusable buffers. The working set includes input and output and ranges from 32 KiB to 256 MiB. From 8 to 32 MiB, single-thread copy throughput fell from 165.3 to 114.3 GB/s and conversion from 79.4 to 62.9 GB/s. The two matrices of one expert total 34.03 MiB across both formats and are processed in sequence. NumPy dispatch affects small buffers. The curves suggest locality effects. Measuring miss rates requires hardware counters.
 
-**Пропускная способность.** Для 256 МиБ делим общий объём поровну между работниками. Пул прогрет. Скорость равна сумме прочитанных и записанных байтов на секунду, в десятичных ГБ/с. Это логический поток данных, физический трафик контроллера памяти может отличаться.
+**Bandwidth.** For 256 MiB we split the data equally among workers and warmed the pool. Logical throughput sums bytes read and written per second in decimal GB/s. Actual traffic at the memory controller may differ.
 
-| Потоки | Копирование | Расширение BF16 |
+| Workers | Copy | BF16 expansion |
 |---:|---:|---:|
-| 1 | 102,25 | 61,01 |
-| 2 | 126,36 | 85,53 |
-| 4 | 125,80 | 93,30 |
-| 8 | 129,76 | 92,41 |
+| 1 | 102.25 | 61.01 |
+| 2 | 126.36 | 85.53 |
+| 4 | 125.80 | 93.30 |
+| 8 | 129.76 | 92.41 |
 
-С 4 до 8 потоков скорость расширения выходит на плато. Это согласуется с ограничением пропускной способности в данной операции. Время всего слоя зависит также от матричных вычислений, количества задач и барьеров.
+Expansion throughput plateaued between four and eight threads, consistent with a bandwidth limit for this operation. Matrix work, task count and barriers also affect overall time.
 
-**Apple Accelerate.** [180 измерений](blas.csv) — три блока по четыре свежих процесса, по три замера после прогрева каждого режима. Переменные ограничения BLAS задаются до импорта NumPy. Порядок лимитов и внешних пулов перемешан. В контрольном умножении FP32 2048 × 2048 отношение CPU-времени ко времени по часам составило 1,00 при лимите 1 и около 1,98 при 2, 4 и auto. Медиана сократилась с 9,52 до 8,37 мс при переходе 1 → 2. Это оценка фактического параллелизма за интервал. threadpoolctl не определил размер пула Accelerate.
+**Apple Accelerate.** [180 measurements](blas.csv) used three blocks of four fresh processes with three timed repeats per setting after warm-up. We set BLAS limits before NumPy import and shuffled limits and outer pools. For a 2048 × 2048 FP32 multiplication, CPU time divided by elapsed time was 1.00 at limit 1 and about 1.98 at 2, 4 and auto. Median time fell from 9.52 to 8.37 ms from 1 to 2. This estimates effective parallelism over the interval. threadpoolctl could not report the Accelerate pool size.
 
-При одном внешнем работнике на реальных группах из 1–8 строк отношение оставалось около 1,00 при всех лимитах. При восьми внешних работниках разброс медиан по настройкам BLAS составил 131,1–132,6 мс. Все 144 прогона MoE сверены с эталоном. Для этих размеров дополнительный внутренний параллелизм BLAS даёт мало оснований менять лимит 1. В этой диагностике использованы позиции 1–6, абсолютные времена сравнивайте внутри одной серии.
+With one outer worker on real groups of 1–8 rows the ratio stayed near 1.00 at all limits. With eight workers medians ranged from 131.1 to 132.6 ms across BLAS settings. All 144 MoE runs matched the reference. These shapes gave little reason to raise the BLAS limit above one. The diagnostic used positions 1–6. Compare absolute times within one series.
 
-## Воспроизведение
+## Reproduction
 
-Из корня проекта в окружении с подготовленными весами MedGemma 2 и Matplotlib. Используйте два свежих каталога, скрипты требуют последовательного выполнения. Для построения графиков из опубликованных CSV достаточно последней команды без аргумента каталога.
+Run from the root with prepared MedGemma 2 weights and Matplotlib. Use two new directories and execute scripts in order. To regenerate plots from archived CSVs, run the last command without the directory argument.
 
 ```bash
 python -m unittest test_c
@@ -78,10 +78,10 @@ cp runs/hw-repeat/*.csv runs/schedule-repeat/
 python results/C/figures.py runs/schedule-repeat
 ```
 
-Для отдельного запуска через общий стенд используйте следующую команду. Она берёт первые шесть позиций dev.
+To use the shared harness for a separate run on dev positions 1–6, run the following command.
 
 ```bash
 MOE_SCHEDULE=adaptive MOE_WORKERS=8 python bench.py --mode medgemma --methods group c_parallel --workload mixed --batch 1 4 8 --steps 6 --repeat 3 --out runs/adaptive-example
 ```
 
-Codex реализовал диагностику, алгоритм, тесты и анализ по заданию Ивана. Общий тест на позициях 17–28 предназначен для объединённых работ A, B и C.
+Codex implemented the diagnostics, algorithm, tests and analysis at Ivan’s request. The shared test on positions 17–28 covers the integrated work of A, B and C.

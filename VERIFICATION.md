@@ -1,44 +1,44 @@
-# Как мы проверили код
+# How we verified the code
 
-## Что должно совпасть
+## Numerical contract
 
-На входе есть вектор токена, восемь ID экспертов и восемь коэффициентов маршрутизации. Для каждого назначения вычисляем результат экспертной ветви. Затем умножаем вклады на исходные коэффициенты и суммируем в порядке маршрутизатора. Результат должен иметь ту же форму, что вход, тип FP32 и конечные значения.
+Each token vector comes with eight expert IDs and eight routing coefficients. Compute each expert output, apply its original coefficient and accumulate in router order. The result must preserve the input shape and contain finite FP32 values.
 
 ```text
 out[row] = sum(gate[row, k] * expert[ids[row, k]](x[row]) for k in router_order)
 ```
 
-A меняет, когда читать и распаковывать вес. B меняет порядок вычисления назначений. C меняет распределение работы по потокам и способ расширить BF16 до FP32. Для всех действует одна формула.
+A changes when weights are read and expanded. B reorders assignments. C schedules workers and changes how BF16 becomes FP32. Every method implements the same formula.
 
-## Что именно проверяет каждый уровень
+## Tests and failure modes
 
-| Проверка | Как её повторить | Какую ошибку обнаруживает |
+| Check | How to repeat | What it detects |
 |---|---|---|
-| Ручной пример с двумя строками, тремя экспертами и разными коэффициентами | `python -m unittest -v test_verification` | Все семь реализаций должны выдать `[[15, 25], [-3.75, -7.5]]` и предсказуемое число распаковок. В отрицательной пробе перестановка коэффициентов обязана вызвать ошибку проверки. |
-| LRU и LFU | `python -m unittest -v test_a` | Ошибочное вытеснение, ничья, зависимость от будущего, перенос состояния между вызовами. |
-| Сортировка и обратная запись | `python -m unittest -v test_b` | Потерянное или повторное назначение, неверная обратная перестановка, потеря коэффициента, подмена одной строки другой. |
-| Потоки | `python -m unittest -v test_c` | Два владельца одного назначения, выход за бюджет слотов, скрытая ошибка в worker. В проверке планировщиков каждый режим повторяется десять раз. |
-| BF16 и ядро Numba | `PYTHONPATH=.:results/C/neon python results/C/jit/check.py` | Сравнение packed и FP32 с матричным произведением NumPy при четырёх размерностях и пакетах от 1 до 8. Затем проверка целой экспертной ветви с несколькими планировщиками, типами входа и числами работников. Для этой команды нужен Numba. |
-| Реальные веса и независимая библиотека | [Подготовка MedGemma](MEDGEMMA.md) и [общий тест](PROTOCOL.md) | Выход сравнивается с сохранённым eager-расчётом Hugging Face Transformers, который вычисляет ветвь через PyTorch. Последовательный NumPy проходит ту же проверку, что и оптимизации. |
+| Two rows, three experts and distinct coefficients | `python -m unittest -v test_verification` | All seven methods must produce `[[15, 25], [-3.75, -7.5]]` and the expected expansion counts. Reversing coefficients must make validation fail. |
+| LRU and LFU | `python -m unittest -v test_a` | Incorrect eviction, tie handling, future information and state leakage between calls. |
+| Sorting and scatter | `python -m unittest -v test_b` | Missing or duplicated assignments, incorrect inverse permutation, lost coefficients and swapped rows. |
+| Threads | `python -m unittest -v test_c` | Multiple writers, slot budget violations and hidden worker failures. The scheduler check repeats each setting ten times. |
+| BF16 and Numba | `PYTHONPATH=.:results/C/neon python results/C/jit/check.py` | Compare packed and FP32 inputs against NumPy products at four dimensions and batches of 1–8 rows. Then check the full expert branch across schedules, inputs and worker counts. Requires Numba. |
+| Real weights and independent library | [Prepare MedGemma](MEDGEMMA.md) and [run the shared test](PROTOCOL.md) | Compare both serial NumPy and optimized outputs with the saved eager PyTorch computation from Hugging Face Transformers. |
 
-В ручном примере при входе `[1, z]` каждый эксперт возвращает `10*z`, умноженное соответственно на `[1, 0]`, `[0, 1]` или `[1, 1]`. При первой строке `z=2`, порядок экспертов `[2, 0, 1]`, коэффициенты `[0.5, 0.25, 0.75]`. Вектор получается как `[10, 10] + [5, 0] + [0, 15] = [15, 25]`. Этот ответ задан вручную до вызова реализаций.
+In the hand calculation, the three experts take `[1, z]` and return `10*z` times `[1, 0]`, `[0, 1]` and `[1, 1]` respectively. For row one, z=2, expert order `[2, 0, 1]` and coefficients `[0.5, 0.25, 0.75]` give `[10, 10] + [5, 0] + [0, 15] = [15, 25]`. We specified this answer before calling the solvers.
 
-Экспертная ветвь проверяет каждый выход по условию `abs(actual - expected) <= 2e-5 + 2e-5 * abs(expected)`. Абсолютный допуск нужен для значений около нуля, относительный учитывает масштаб результата. Порядок арифметики в BLAS и JIT может менять последние разряды FP32. Непредсказуемая перестановка коэффициентов меняет сам результат и проваливает проверку.
+Check each element against `abs(actual - expected) <= 2e-5 + 2e-5 * abs(expected)`. The absolute tolerance covers near-zero values and the relative tolerance scales with magnitude. BLAS and JIT operation order can affect low FP32 bits. A coefficient swap changes the answer and fails the check.
 
-У C каждой задаче назначен свой слот для распакованных весов. Каждый `(row, k)` принадлежит только одному работнику. Главный поток дожидается `future.result()` для всех задач и потом читает общий массив для взвешивания. Юнит-тест проверяет уникальность владельцев и распространение исключения. Повторные запуски дополняют эту проверку.
+Each C task owns a private slot for expanded weights. Each `(row, k)` has one writer. The main thread waits for all `future.result()` calls before reading the shared array for weighting. Tests check ownership and exception propagation and repeat the computation.
 
-## Какие проверки относятся к каким числам
+## Which evidence applies to which run?
 
-В объединённой сборке 23 unittest-проверки прошли на Mac и Ryzen. На каждом процессоре проверка Numba дополнительно прошла 324 парных вызова экспертной ветви, 32 сравнения матричного ядра и 6 отказов на некорректных входах. Десять точек Transformers пересчитаны на Mac повторно и дали те же значения в том же порядке.
+The integrated build passed 23 unit tests on Mac and Ryzen. On each CPU the Numba check also passed 324 paired branch calls, 32 matrix comparisons and six invalid-input checks. Recomputing ten Transformers cases on Mac returned the same values in the same order.
 
-- **5 150 таймингов пятислойного replay** на M5 и Ryzen проверены по последовательному NumPy. Его независимо сопоставили с eager Transformers в 10 зафиксированных точках, по одной на фазу и слой. Наибольшее абсолютное отклонение между этими двумя реализациями в десяти точках составило 1,19 × 10⁻⁷. [Численная сверка](results/team/benchmark/transformers-check.csv)
-- **120 дополнительных таймингов разных и общих префиксов** сравнивались прямо с сохранённым выходом Transformers. SHA‑256 фиксирует использованные веса, входы и эталон. [Сырые данные и условия](results/team/README.md)
-- **441 дополнительное измерение отложенных позиций слоя 0** прошло сверку с Transformers на Mac при максимальной абсолютной ошибке 7,75 × 10⁻⁷ с округлением вверх. Позиции 17–28 принадлежат тем же синтетическим текстам. [Результаты слоя 0](results/team/held-out/README.md)
+- **5,150 five-layer replay timings** on M5 and Ryzen were checked against serial NumPy. We compared the reference independently with eager Transformers at ten fixed points, one per phase and layer. Maximum absolute deviation there was about 1.19 × 10⁻⁷. [Numerical audit](results/team/benchmark/transformers-check.csv)
+- **120 additional distinct and shared-prefix timings** were checked directly against saved Transformers outputs. SHA-256 hashes identify weights, inputs and reference. [Data and conditions](results/team/README.md)
+- **441 additional held-out layer-zero measurements** passed comparison with Transformers on Mac with maximum absolute error at most 7.75 × 10⁻⁷. Positions 17–28 come from the same synthetic texts. [Layer-zero results](results/team/held-out/README.md)
 
-Счётчики работы проверяются отдельно от чисел. Последовательный цикл делает одну полную распаковку на назначение, словарь — одну на уникального эксперта в каждом шаге. В таймингах прогрев отделён, порядок методов перемешан, сверка выхода исключена из измеряемого вызова. Сводка отклоняет пропущенные, дублированные и посторонние строки.
+Check work counts separately. Serial expands once per assignment and the dictionary once per distinct expert at each step. Warm up separately, randomize method order and verify outputs outside the timer. The summary rejects missing, duplicate and unexpected rows.
 
-## Ответ преподавателю за 40 секунд
+## A 40-second explanation for the presentation
 
 > We started from a small example with a hand-calculated answer. Every implementation had to match that answer and its expected number of weight expansions. A deliberate routing-weight swap failed the check. We tested cache eviction, inverse permutation and worker ownership separately. On MedGemma, we checked the five-layer replay against serial NumPy and cross-checked ten points with Hugging Face Transformers. The held-out layer-zero run and the shared-prefix experiment used the Transformers reference directly. We checked the input and code hashes so the tables identify the experiment that produced them.
 
-Помощь ИИ раскрывается на первом слайде. Проверяемыми основаниями для доверия служат формула, ручной результат, независимая библиотека и тесты с наблюдаемыми условиями отказа. Замеры относятся к экспертной ветви MedGemma. Для влияния ядра на сквозное время нужен прогон полного движка с этим ядром.
+The first slide discloses AI assistance. The formula, hand calculation, independent library and deliberate failure tests support our numerical checks. The measured gains apply to MedGemma’s expert branch. Testing end-to-end speed requires a full engine run with the modified kernel.

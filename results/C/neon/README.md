@@ -1,44 +1,44 @@
-# C · Как распаковка весов влияет на масштабируемость
+# C · How weight expansion affects scaling
 
-**На Apple M5 для восьми разных входов лучшая медиана сократилась с 240,52 до 58,48 мс (4,11×).** Это шесть шагов экспертной ветви слоя 0 MedGemma 2, dev 7–12. Генерацию текста целиком и медицинское качество не измеряли. Расширение требует ARM NEON. Общая функция solve для командного теста по-прежнему использует NumPy.
+**With eight distinct inputs on M5, the best median fell from 240.52 to 58.48 ms (4.11×).** We measured six steps of the MedGemma 2 layer-zero expert branch at dev positions 7–12. This extension requires ARM NEON. The shared team solver uses NumPy. Full generation and clinical quality lie outside this experiment.
 
-[Исходные времена](raw.csv) · [Медианы, квартили и CPU-время](summary.csv) · [Версии и контрольные суммы](environment.json)
+[Raw timings](raw.csv) · [Medians, quartiles and CPU time](summary.csv) · [Versions and checksums](environment.json)
 
-![Время и ускорение на восьми разных входах](scaling.png)
+![Time and speedup for eight distinct inputs](scaling.png)
 
-## От гипотезы к проверке
+## Hypothesis and design
 
-После [диагностики](../diagnostics/README.md) возник вопрос, помогает ли параллелизму отказ от записи полных матриц FP32. На каждом шаге Python собирает назначения одному эксперту в группу. Один и тот же [планировщик](../../../c_parallel.py) раздаёт группы циклически, ждёт всех работников и суммирует результаты в исходном порядке. Меняется обработчик группы.
+The [diagnostics](../diagnostics/README.md) led us to ask whether avoiding full FP32 writes could improve scaling. Python groups assignments by expert at each step. The same [scheduler](../../../c_parallel.py) distributes groups cyclically, waits for workers and reduces results in the original order. Only the group handler changes.
 
-1. **NumPy** вызывает Store.unpack, затем project с умножением через NumPy.
-2. **Separate** оставляет Store.unpack и заменяет два умножения собственным циклом C++ с инструкциями ARM NEON.
-3. **Fused** в том же цикле читает четыре исходных веса BF16, расширяет их сдвигом на 16 бит в регистрах и сразу использует для всех строк группы. Активация между умножениями остаётся в NumPy. Дополнительного квантования нет.
+1. **NumPy** calls Store.unpack and then project with NumPy multiplication.
+2. **Separate** keeps Store.unpack and replaces both products with a custom C++ loop using ARM NEON.
+3. **Fused** reads four source BF16 weights in that loop, widens them in registers with a 16-bit shift and immediately reuses them for each row. NumPy handles the activation between products. Weight precision stays fixed.
 
-В [ядре](kernel.cpp) каждая операция vfmaq_f32 обновляет четыре компоненты частичных сумм. Для 1–4 строк используются четыре независимых накопителя на строку, для 5–8 две суммы, чтобы ограничить число регистров. [Обёртка](native.py) проверяет размеры, типы и непрерывность до передачи указателей. Поддержаны только группы до восьми строк и ширины, кратные 16. Python вызывает библиотеку через ctypes.CDLL. Веса доступны только для чтения, каждому назначению принадлежит отдельное место в выходе.
+In the [kernel](kernel.cpp) each vfmaq_f32 updates four partial sum components. It uses four independent accumulators per row for 1–4 rows and two for 5–8 to limit register pressure. The [wrapper](native.py) checks shape, type and contiguity before passing pointers. It accepts groups of up to eight rows and widths divisible by 16. Python calls ctypes.CDLL. Weights are read-only and each assignment owns its output position.
 
-Для mixed B=8 за шесть шагов получается 152 группы. Один эксперт занимает 11,34 МиБ BF16. Во время полной распаковки записывается 22,69 МиБ FP32. Fused устраняет около 3,37 ГиБ логических записей временных весов за шесть шагов и последующее чтение копий. Путь Fused обходится без восьми буферов суммарно 181,5 МиБ. В сравнительном процессе буферы выделены для других вариантов. Это расчёт объёма данных, физический трафик DRAM и экономию RSS мы не измеряли.
+Mixed B=8 produces 152 groups over six steps. Each expert uses 11.34 MiB of BF16 weights. A full expansion writes 22.69 MiB of FP32. Fusion eliminates about 3.37 GiB of logical temporary writes and subsequent reads over six steps. It can dispense with eight buffers totaling 181.5 MiB. Other variants still allocated them in the comparison process. Physical DRAM traffic and RSS savings remain unmeasured.
 
-## Три разных сравнения
+## Three comparisons
 
-Медиана миллисекунд за шесть шагов при mixed B=8. S₈ = T₁ / T₈ внутри строки. Эффективность равна S₈ / 8.
+Median milliseconds for six steps with mixed B=8. Within each row S₈ = T₁ / T₈ and efficiency = S₈ / 8.
 
-| Реализация | 1 | 2 | 4 | 8 | S₈ | Эффективность |
+| Implementation | 1 | 2 | 4 | 8 | S₈ | Efficiency |
 |---|---:|---:|---:|---:|---:|---:|
-| NumPy | 349,60 | 251,06 | 240,52 | 312,88 | 1,12× | 14,0% |
-| Separate | 337,93 | 223,49 | 227,10 | 222,03 | 1,52× | 19,0% |
-| Fused | 142,10 | 83,09 | 79,79 | 58,48 | 2,43× | 30,4% |
+| NumPy | 349.60 | 251.06 | 240.52 | 312.88 | 1.12× | 14.0% |
+| Separate | 337.93 | 223.49 | 227.10 | 222.03 | 1.52× | 19.0% |
+| Fused | 142.10 | 83.09 | 79.79 | 58.48 | 2.43× | 30.4% |
 
-- При восьми работниках NumPy / Fused даёт **5,35×**. Если каждому разрешить выбрать лучший лимит по медиане из четырёх, отношение равно **4,11×**. Минимум NumPy при четырёх потоках близок к двум, интервалы перекрываются.
-- Separate / Fused при восьми работниках даёт **3,80×**. Замена способа чтения и преобразования весов при одинаковой арифметике помогла в обеих сериях (3,53× и 4,51×). Это сравнение не разделяет вклад кэшей, преобразования и записи.
-- Для Fused переход от одного к восьми работникам даёт **2,43×** (2,46× и 2,40× по сериям). Даже после изменения ядра остаются затраты на сбор строк, вызовы Python, ожидание и конкуренцию потоков. Их отдельный вклад не установлен. Старую оценку доли последовательного кода по Амдалу переносить на новое ядро нельзя.
+- With eight workers NumPy/Fused is **5.35×**. Selecting each method’s best median over four limits gives **4.11×**. NumPy’s minimum at four threads is close to its two-thread time and the ranges overlap.
+- Separate/Fused with eight workers gives **3.80×**. Changing weight loading and conversion with the same arithmetic helped in both series (3.53× and 4.51×). This comparison combines cache, conversion and write effects.
+- Fused scaled **2.43×** from one to eight workers (2.46× and 2.40× by series). Gathering, Python calls, waiting and contention still cost time. Their individual effects are unknown. The earlier Amdahl estimate applies to the earlier kernel.
 
-**Зависимость от входа.** Для одного запроса Fused получил 11,89 мс на четырёх и 12,81 мс на восьми работниках, интервалы перекрываются. Для восьми с общим началом на восьми работниках получили 26,20 мс и S₈ = 4,45×. Общий префикс даёт 48 групп вместо 152. Нельзя обещать один коэффициент ускорения для всех нагрузок.
+**Input sensitivity.** Fused took 11.89 ms with four workers and 12.81 ms with eight on a single request, with overlapping ranges. Eight shared-prefix prompts took 26.20 ms at eight workers and S₈ = 4.45×. The shared prefix yields 48 groups versus 152. Speedup depends on the workload.
 
-**Ограничения.** Две серии по семь раундов после прогрева каждой конфигурации, порядок перемешан. В таблице медиана всех 14 замеров, на графике отрезки от первого до третьего квартиля. На восьми работниках для mixed B=8 у Fused это 50,23–64,58 мс. Фоновая нагрузка, частоты и назначение ядер не фиксировались. В прошлой серии NumPy давал 140,61 мс при восьми потоках. Изменение условий велико, поэтому сравниваем варианты только внутри нового эксперимента. Нужен повтор на выделенной машине. Повторные серии используют одни входы, отложенный командный test не затронут.
+**Limitations.** Two series each used seven shuffled rounds after warm-up. The table reports medians of all 14 timings and the plot shows the interquartile range. For Fused at eight workers on mixed B=8 this was 50.23–64.58 ms. Background load, frequency and placement varied. An earlier eight-thread NumPy run took 140.61 ms, so compare only within the new experiment and repeat on a dedicated machine. Both series reused dev inputs and left the team test split untouched.
 
-## Как воспроизвести
+## Reproduction
 
-Из корня репозитория на macOS arm64 после [подготовки весов](../../../MEDGEMMA.md). Использованы Apple clang 21, Python 3.12, NumPy, threadpoolctl и Matplotlib. Для следующего запуска выберите новый каталог вывода.
+From the root on macOS arm64 after [preparing weights](../../../MEDGEMMA.md), use Apple clang 21, Python 3.12, NumPy, threadpoolctl and Matplotlib. Choose a new output directory.
 
 ```bash
 d=results/C/neon
@@ -50,8 +50,8 @@ PYTHONPATH=. python "$d/measure.py" runs/neon/kernel.dylib runs/neon/repeat
 python "$d/analyze.py" runs/neon/repeat
 ```
 
-Только сводка и график из опубликованных данных на любой платформе — `python results/C/neon/analyze.py`. Измерение охватывает solve_with вместе с созданием пула, планированием и суммированием. Сборка, прогрев, загрузка файлов и проверка вне таймера. Для BLAS запрошен один поток.
+Rebuild summaries and figures from archived data on any platform with `python results/C/neon/analyze.py`. The timer covers solve_with including pool setup, planning and reduction. Compilation, warm-up, loading and validation run separately. We requested one BLAS thread.
 
-Все 504 замера прошли bench.validate относительно Transformers при atol и rtol 2×10⁻⁵. У Fused максимальная абсолютная ошибка меньше 6,56×10⁻⁷. [Дополнительные проверки](check.py) включают 32 пары умножений, шесть ошибочных входов и 324 пары tiny с тремя планировщиками. Два нативных пути дали поэлементно равные ответы на этих проверках. Для эталона допускаем различия округления.
+All 504 timings passed bench.validate against Transformers with atol and rtol of 2×10⁻⁵. Maximum absolute error for Fused was below 6.56×10⁻⁷. [Additional checks](check.py) cover 32 matrix pairs, six invalid inputs and 324 tiny pairs across three schedulers. Both native paths agreed elementwise in these checks. The reference comparison permits rounding differences.
 
-Иван поставил вопрос о практической пользе планирования и выбрал направление доработки. Codex написал Python и C++, запустил эксперименты, подготовил проверки, график и анализ. Принцип обработки блоков весов известен, см. [обсуждение в llama.cpp](https://github.com/ggml-org/llama.cpp/discussions/34057). Здесь свой эксперимент с BF16 на ARM.
+Ivan proposed testing the practical value of scheduling and chose the optimization direction. Codex implemented Python and C++, ran experiments and prepared checks, plots and analysis. Blockwise weight processing is established practice, as in the [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/discussions/34057). This experiment evaluates BF16 on ARM.

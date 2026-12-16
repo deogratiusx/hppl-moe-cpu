@@ -2,7 +2,7 @@
 
 High Performance Python Lab final project · Skoltech
 
-We studied how grouping tokens, caching converted weights and changing the matrix multiplication loop affect CPU inference in Google’s MedGemma 2 26B-A4B-it. The application is local clinical documentation. Our benchmark uses synthetic prompts and measures computational performance.
+We studied how grouping tokens, caching converted weights and changing the matrix multiplication loop affect CPU inference in Google’s MedGemma 2 26B-A4B-it. The application is local clinical documentation. Our benchmark uses synthetic prompts and measures computational performance. The [layer-zero prompt translations](PROTOCOL.md#english-translations-of-the-synthetic-prompts) explain the original Russian test inputs.
 
 ## Run the project
 

@@ -1,62 +1,62 @@
-# MedGemma 2 · одни и те же контроли на Mac и Ryzen
+# MedGemma 2 · Matched controls on Mac and Ryzen
 
-Теперь последовательная обработка, группировка словарём и метод Саввы измерены в одних раундах, на одинаковых входах и весах. На обеих машинах заметный выигрыш даёт объединение обращений к одному эксперту. Переход от словаря к методу Саввы практически не меняет медиану времени.
+We timed direct traversal, dictionary grouping and Savva’s method in the same rounds with identical inputs and weights. On both machines, grouping assignments by expert saved time. Moving from a dictionary to Savva’s implementation barely changed median latency.
 
-## Савва · три варианта рядом
+## Savva · Three implementations
 
-Обработка входа. Медиана абсолютного времени по 20 сочетаниям «слой × запрос». Для каждого сочетания берём медиану пяти повторов. Время дано за три окна из одного запроса, всего 48 токенов.
+Input processing times are medians across 20 layer–prompt combinations. Each combination uses the median of five repeats and covers three windows from one prompt, 48 tokens in total.
 
-| Реализация | M5, мс | Ryzen, мс | Полные распаковки по 20 сочетаниям |
+| Implementation | M5, ms | Ryzen, ms | Full expansions over 20 cases |
 |---|---:|---:|---:|
-| Прямой последовательный цикл | 378,1 | 1 707,2 | 7 680 |
-| Группировка словарём | 213,6 | 1 043,4 | 3 037 |
-| Метод Саввы | 213,0 | 1 043,7 | 3 037 |
+| Direct serial loop | 378.1 | 1707.2 | 7680 |
+| Dictionary grouping | 213.6 | 1043.4 | 3037 |
+| Savva’s method | 213.0 | 1043.7 | 3037 |
 
-В парных сравнениях метод Саввы дал **1,71× на M5 и 1,66× на Ryzen** против прямого цикла, выигрыш в 100 из 100 повторов на каждом компьютере. Словарь дал 1,66× и 1,65× соответственно. Относительно словаря метод Саввы дал 0,998× и 1,002×. При генерации одного потока медианы практически совпали у всех трёх. В дополнительном пакете из четырёх потоков метод Саввы дал 1,29× и 1,30× к прямому циклу. За счёт группировки полных распаковок для этого пакета стало 2 027 вместо 3 840 по пяти слоям.
+In paired comparisons Savva’s method delivered **1.71× on M5 and 1.66× on Ryzen** over direct traversal, winning 100 of 100 repeats on each CPU. The dictionary gave 1.66× and 1.65× respectively. Against the dictionary Savva’s ratios were 0.998× and 1.002×. Single-stream decoding medians were almost equal across all three. With four concurrent streams, Savva’s method gave 1.29× and 1.30× over direct traversal. Grouping reduced full expansions from 3,840 to 2,027 across five layers for that batch.
 
-![Три варианта на каждой машине, абсолютное время](savva-prefill.png)
+![Absolute times for three methods on both machines](savva-prefill.png)
 
-Шкалы графика различаются между машинами. [График числа распаковок](savva-prefill-expansions.png)
+The panels use different time scales. [Expansion counts](savva-prefill-expansions.png)
 
-## Надя и Иван · ближайшие контрольные варианты
+## Nadezhda and Ivan · Matched controls
 
-В каждой ячейке медиана парных отношений времени. Контроль и кандидат взяты из одного сочетания слоя, запроса и машины. Столбцы с одним потоком генерации не входят в предварительно сгруппированный пакет из четырёх.
+Each cell reports the median of paired time ratios within the same layer, prompt and machine. Decode columns cover one stream. We report the four-stream experiment separately.
 
-| Что изменили | M5, вход | Ryzen, вход | M5, генерация | Ryzen, генерация |
+| Change | M5 input | Ryzen input | M5 decode | Ryzen decode |
 |---|---:|---:|---:|---:|
-| A · прямой LRU → адаптивный кэш | 1,09× | 1,11× | 1,01× | 1,00× |
-| C · NumPy, один работник → два | 1,21× | 1,45× | 1,10× | 1,45× |
-| C · два работника, NumPy с копией → Numba с копией | 1,24× | 1,24× | 1,16× | 0,95× |
-| C · два работника, Numba с копией → Numba с распаковкой на ходу | 2,71× | 5,70× | 4,33× | 7,56× |
+| A · Direct LRU → adaptive cache | 1.09× | 1.11× | 1.01× | 1.00× |
+| C · NumPy, one worker → two | 1.21× | 1.45× | 1.10× | 1.45× |
+| C · Two workers, NumPy with copy → Numba with copy | 1.24× | 1.24× | 1.16× | 0.95× |
+| C · Two workers, Numba with copy → fused Numba | 2.71× | 5.70× | 4.33× | 7.56× |
 
-**A.** При обработке текста распаковок стало 4 225 вместо 4 764 у прямого LRU. На Mac выиграно 73 из 100 парных повторов, на Ryzen — 100 из 100. В одиночном decode оба варианта сделали по 2 372 распаковки. В пакетах из четырёх потоков A сократила число распаковок с 2 141 до 1 852 и получила 1,09× и 1,15× к прямому LRU.
+**A.** Adaptive reduced input expansions from 4,764 with direct LRU to 4,225. It won 73 of 100 matched rounds on Mac and 100 of 100 on Ryzen. Both policies performed 2,372 expansions in single-stream decode. In four-stream batches A cut expansions from 2,141 to 1,852 and achieved 1.09× and 1.15× over direct LRU.
 
-**C.** Два работника ускоряют NumPy и объединённое ядро. Размер эффекта зависит от CPU и фазы. Замена NumPy на Numba с сохранением копии даёт 0,95–1,24× в четырёх сочетаниях CPU и фазы. Устранение полной временной матрицы при том же числе работников даёт 2,71–7,56× и выигрывает 200 из 200 пар на каждой машине. При одном работнике эффект тоже есть, 2,50× и 5,04× при обработке входа, 4,01× и 7,18× при генерации. Измеряемая разница относится к экспертной ветви. Полный движок требует отдельного сквозного замера с этим ядром.
+**C.** Two workers helped both NumPy and the fused kernel. With a full copy, replacing NumPy with Numba yielded 0.95–1.24× across CPUs and phases. Eliminating the full temporary matrix with two workers gave 2.71–7.56× and won all 200 pairs per machine. With one worker fusion gave 2.50× and 5.04× during input processing, 4.01× and 7.18× during decode. These timings cover the expert branch. Measuring end-to-end effects requires integrating the kernel into the engine.
 
-![Парные ускорения A, B и C, точки и диапазоны по запросам и слоям](team-controls.png)
+![Paired speedups for A, B and C with ranges across prompts and layers](team-controls.png)
 
-Сильный дополнительный контроль, словарь с LRU, при обработке входа занял примерно на 5% больше времени, чем один словарь. При одиночной генерации LRU помог, 1,12× на Mac и 1,22× на Ryzen относительно словаря без LRU. Результат зависит от фазы и общего вычислительного пути. Коэффициенты A, B и C нельзя перемножать.
+Dictionary grouping plus LRU took about 5% longer than the dictionary alone during input processing. In single-stream decode, LRU gave 1.12× on Mac and 1.22× on Ryzen over the dictionary alone. The gains depend on the phase and execution path. Multiplying the three effects would double-count overlapping work.
 
-## Отдельная проверка общего префикса
+## Shared-prefix check
 
-На обеих машинах использовали одни и те же двенадцать шагов слоя 0 MedGemma dev, восемь разных текстов и восемь текстов с одинаковыми маршрутами. Выходы всех 60 замеров на каждой машине сверены с сохранённым выходом Transformers. Наибольшая абсолютная ошибка 7,16×10⁻⁷ с округлением вверх. [Таблица и счётчики](patterns-summary.csv)
+Both machines replayed the same 12 MedGemma layer-zero dev steps for eight distinct texts and eight with identical routes. All 60 timings per machine passed comparison with saved Transformers outputs. Maximum absolute error was at most 7.16×10⁻⁷. [Timings and counters](patterns-summary.csv)
 
-- При разных текстах кэш Нади сократил распаковки с 470 до 342 относительно прямого LRU, ускорение 1,21× на Mac и 1,29× на Ryzen. Сравнение с чистым Aging LFU дало те же 342 распаковки. Рабочий набор на этих шагах превышал восемь слотов, поэтому переход на LRU не требовался.
-- При общем префиксе именно переключение сократило распаковки с 293 у Aging LFU до 71 у адаптивного кэша. Время на Mac уменьшилось с 429 до 292 мс, на Ryzen — с 1 873 до 1 086 мс. Прямой LRU тоже сделал 71 распаковку. Это показывает, зачем в адаптивной политике нужны оба режима.
-- Быстрый путь Саввы для одинаковых маршрутов сработал на всех двенадцати шагах общего префикса. И он, и принудительная сортировка, и словарь сделали по 96 распаковок. На Ryzen быстрый путь дал 785 против 799 мс у принудительной сортировки. На Mac — 140 против 138 мс. Общего выигрыша от этого частного ускорения на двух компьютерах не видно. Для порога повторяемости 1,10 в этой выборке не оказалось пограничных пакетов из нескольких строк.
+- For distinct texts, Nadezhda’s policy cut expansions from 470 to 342 relative to direct LRU, giving 1.21× on Mac and 1.29× on Ryzen. Aging LFU also performed 342 expansions. The working set exceeded eight slots on these steps and the switch to LRU stayed off.
+- With a shared prefix, switching reduced the count from 293 with aging LFU to 71 with the adaptive policy. Mac time fell from 429 to 292 ms and Ryzen time from 1,873 to 1,086 ms. Direct LRU also performed 71 expansions. The two workloads favor different policies.
+- Savva’s identical-route shortcut ran on all 12 shared-prefix steps. The shortcut, unconditional sorting and dictionary grouping each performed 96 expansions. The shortcut took 785 versus 799 ms for unconditional sorting on Ryzen and 140 versus 138 ms on Mac. Its benefit varied between machines. This sample contained no multi-row batches near the 1.10 reuse threshold.
 
-## Проверка и воспроизведение
+## Verification and reproduction
 
-[Журнал Mac](m5-raw.csv) · [Журнал Ryzen](ryzen-raw.csv) · [Сводка парных сравнений](comparisons.csv) · [Медианы и счётчики по ячейкам](cell-medians.csv) · [Входы, окружение Mac](m5-environment.json) · [Входы, окружение Ryzen](ryzen-environment.json)
+[Mac log](m5-raw.csv) · [Ryzen log](ryzen-raw.csv) · [Paired comparisons](comparisons.csv) · [Cell medians and counters](cell-medians.csv) · [Mac inputs and environment](m5-environment.json) · [Ryzen inputs and environment](ryzen-environment.json)
 
-На каждом компьютере завершились все 2 575 основных измерений. Сверены входы, SHA‑256 весов и скриптов, а также все 2 575 пар счётчиков. Максимальная абсолютная ошибка относительно последовательного эталона составила 7,16×10⁻⁶ на M5 и 1,67×10⁻⁶ на Ryzen с округлением вверх. Питание от сети проверялось перед каждым запуском и после каждого слоя. На Mac работали Python 3.12.14 и Accelerate с запрошенным лимитом vecLib в один поток. На Ryzen работали Python 3.14.4 и OpenBLAS с одним потоком. NumPy 2.5.4 и Numba 0.68.1 совпадают. Отношения рассчитаны внутри каждой машины.
+Both machines completed all 2,575 measurements. We checked inputs, SHA-256 hashes of weights and scripts, and 2,575 matched counter pairs. Maximum absolute errors against serial NumPy were at most 7.16×10⁻⁶ on M5 and 1.67×10⁻⁶ on Ryzen. We checked AC power before each run and after each layer. Mac used Python 3.12.14 and Accelerate with one vecLib thread requested. Ryzen used Python 3.14.4 and single-thread OpenBLAS. Both used NumPy 2.5.4 and Numba 0.68.1. All ratios use local controls.
 
-[Протокол и смысл каждого сравнения](METHOD.md) · [Инструкция для повтора](benchmark/README.md) · [План доклада на 12 минут](../../TALK.md)
+[Comparison protocol](METHOD.md) · [Reproduction guide](benchmark/README.md) · [12-minute talk](../../TALK.md)
 
-Общий замер повторяет маршруты и активации четырёх вымышленных запросов, записанные при полном запуске MedGemma 2 26B‑A4B‑it IQ2_M. Для тайминга используются оригинальные матрицы экспертов BF16 слоёв 0, 7, 14, 22 и 29. Веса, коэффициенты и входы одинаковы на двух компьютерах. В prefill пакет из восьми строк состоит из соседних токенов, время относится к трём окнам по 16 токенов на запрос. Одиночный decode состоит из 24 последовательных шагов. В дополнительном варианте одинаковые номера шагов из четырёх запросов обрабатываются вместе.
+The shared benchmark replays routes and activations captured from four synthetic prompts during full MedGemma 2 26B-A4B-it IQ2_M inference. It times original BF16 expert matrices at layers 0, 7, 14, 22 and 29. Both machines use the same weights, gates and inputs. Prefill batches contain eight adjacent tokens from one text. Each prompt contributes three 16-token windows. Single-stream decode covers 24 consecutive steps. The additional four-stream run batches matching step numbers across prompts.
 
-В каждом замере учитываются подготовка, вычисление и сбор результата экспертной ветви. На каждый вариант приходится пять повторов после прогрева. Тест использует восемь FP32-слотов. Численная проверка идёт вне измеряемого вызова, с последовательным эталоном и допусками `atol=rtol=2e-5`. Замер общего префикса сравнивается с сохранённым выходом Transformers. [Журнал 21 теста исходных реализаций](tests.txt)
+Each timing includes preparation, computation and assembly of the routed output. We used five repeats after warm-up and an eight-slot FP32 budget. Numerical checks against the serial reference with `atol=rtol=2e-5` ran outside the timer. The shared-prefix experiment used the saved Transformers output. [Log of 21 tests on the original implementations](tests.txt)
 
-Замеры относятся к зафиксированным снимкам кода команды. A `9ad7d67`, B `db27820`, C `1a39ff9`. Codex подготовил дополнительные контроли, единый запуск, сверку данных и визуализацию.
+Code snapshots were A `9ad7d67`, B `db27820` and C `1a39ff9`. Codex prepared additional controls, the common run, data checks and plots.
 
-[Как проверяли арифметику и воспроизводимость](../../VERIFICATION.md) · [Независимые точки Transformers на пяти слоях](benchmark/transformers-check.csv).
+[Arithmetic and reproducibility checks](../../VERIFICATION.md) · [Independent Transformers checks at five layers](benchmark/transformers-check.csv).

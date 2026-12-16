@@ -1,68 +1,68 @@
-# C · Повтор на Intel Xeon в Google Colab
+# C · Intel Xeon replication in Google Colab
 
-**На двух работниках Numba с распаковкой на ходу ускорила расчёт относительно NumPy в 3,46 раза на Xeon и в 3,19 раза на Apple M5.** Выигрыш от отказа от полной копии весов сохранился на x86. Дальнейшее увеличение числа потоков в этой виртуальной машине почти ничего не дало.
+**At two workers fused Numba delivered 3.46× over NumPy on Xeon and 3.19× on Apple M5.** Avoiding a full copy helped on x86. More threads offered little additional benefit on this VM.
 
-[Сводка сравнения](comparison.csv) · [Colab](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb) · [Исходные времена](raw.csv) · [Квартили](summary.csv) · [Отношения и интервалы](ratios.csv) · [Окружение](environment.json) · [Серия на Mac](../jit/README.md)
+[Comparison](comparison.csv) · [Colab](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb) · [Raw timings](raw.csv) · [Quartiles](summary.csv) · [Ratios and intervals](ratios.csv) · [Environment](environment.json) · [Mac series](../jit/README.md)
 
-![Масштабируемость при восьми разных входах. У панелей разные шкалы времени, справа серым выделено превышение числа видимых CPU.](comparison.png)
+![Eight distinct inputs on different time scales. Shading on the right marks worker counts above the visible CPU count.](comparison.png)
 
-## Что сравнивалось
+## Experimental setup
 
-На обеих системах измеряли шесть позиций dev 7–12 экспертной ветви первого текстового слоя MedGemma 2. Время в миллисекундах включает Python, распределение по кругу, пул, матричные операции и редукцию. Прогрев, компиляция, подготовка файлов и проверка вне таймера. Две серии по семь раундов в перемешанном порядке. Это задержка всего пакета. Скорость генерации и медицинское качество не оценивались.
+Both systems ran dev positions 7–12 of the first MedGemma 2 text layer’s expert branch. Batch latency in milliseconds includes Python, round-robin scheduling, pool setup, matrix operations and reduction. Warm-up, compilation, file preparation and verification ran outside the timer. We shuffled two series of seven rounds each. Generation speed and clinical quality remain unmeasured here.
 
-| Параметр | Apple M5 | Colab CPU |
+| Parameter | Apple M5 | Colab CPU |
 |---|---|---|
-| Система | macOS arm64, питание от сети | Linux x86-64, Intel Xeon 2,20 ГГц |
-| Доступные CPU | 10 ядер, два типа | 2 логических CPU с одним ID ядра в гостевой ОС |
+| System | macOS arm64, AC power | Linux x86-64, Intel Xeon 2.20 GHz |
+| Available CPUs | 10 cores of two types | 2 logical CPUs with one core ID in the guest OS |
 | Python | 3.12.14 | 3.13.18 |
-| Матричная библиотека | Accelerate, запрошен 1 поток | OpenBLAS 0.3.34.106.0, 1 поток |
-| C++ | Apple clang 21, NEON, 4 FP32 | g++ 13.3, AVX2 и FMA, 8 FP32 |
+| Matrix library | Accelerate, 1 thread requested | OpenBLAS 0.3.34.106.0, 1 thread |
+| C++ | Apple clang 21, NEON, 4 FP32 | g++ 13.3, AVX2 and FMA, 8 FP32 |
 
-Версии NumPy 2.5.4, Numba 0.68.1 и llvmlite 0.50.0 одинаковы. В Colab CLI использовали отдельную временную CPU-сессию и точные копии двух локальных банков BF16, входов и эталона. [Скрипт сравнения](compare.py) сверяет хеши модели и общих исходников, порядок запусков и число групп. Четыре и восемь работников в Colab делят два виртуальных CPU. Сведения гостевой ОС не устанавливают физическую топологию хоста. Отношение абсолютных времён не показывает преимущество ARM над x86.
+Both used NumPy 2.5.4, Numba 0.68.1 and llvmlite 0.50.0. Colab CLI used a temporary CPU session with identical copies of both BF16 banks, inputs and reference. The [comparison script](compare.py) checks model and shared source hashes, run order and group counts. Four or eight workers shared two virtual CPUs. Guest OS information leaves physical topology unknown. Absolute times alone cannot isolate architecture effects.
 
-## Восемь разных текстов
+## Eight distinct texts
 
-Медианы Colab за 14 повторов. Последние столбцы дают ускорение относительно NumPy на той же машине с теми же двумя работниками.
+Colab medians across 14 repeats. The last two columns give speedups over local NumPy with two workers on both sides.
 
-| Ядро | 1 | 2 | 4 | 8 | Xeon, 2 | M5, 2 |
+| Kernel | 1 | 2 | 4 | 8 | Xeon, 2 | M5, 2 |
 |---|---:|---:|---:|---:|---:|---:|
-| NumPy | 1300,27 | 1057,35 | 1057,28 | 1068,64 | 1,00× | 1,00× |
-| Numba с копией | 1214,74 | 988,42 | 982,44 | 979,83 | 1,07× | 1,18× |
-| Numba fused | 349,68 | 305,66 | 300,40 | 302,28 | 3,46× | 3,19× |
-| C++ с копией | 1176,78 | 911,94 | 913,96 | 922,74 | 1,16× | 1,38× |
-| C++ fused | 294,96 | 238,31 | 233,97 | 251,10 | 4,44× | 3,71× |
+| NumPy | 1300.27 | 1057.35 | 1057.28 | 1068.64 | 1.00× | 1.00× |
+| Numba with copy | 1214.74 | 988.42 | 982.44 | 979.83 | 1.07× | 1.18× |
+| Numba fused | 349.68 | 305.66 | 300.40 | 302.28 | 3.46× | 3.19× |
+| C++ with copy | 1176.78 | 911.94 | 913.96 | 922.74 | 1.16× | 1.38× |
+| C++ fused | 294.96 | 238.31 | 233.97 | 251.10 | 4.44× | 3.71× |
 
-**Вклад объединения.** При двух работниках на Xeon переход от Numba с копией к Numba fused даёт 988,42 / 305,66 = 3,23×, в C++ 911,94 / 238,31 = 3,83×. Уже при одном работнике внутри Numba выигрыш 3,47×. Параллельная раздача экспертов сама по себе такой выигрыш не объясняет. Физический трафик памяти напрямую не измерялся.
+**Effect of fusion.** With two Xeon workers, full-copy versus fused Numba gives 988.42 / 305.66 = 3.23× and C++ gives 911.94 / 238.31 = 3.83×. Fusion already yields 3.47× in single-worker Numba. Thread distribution alone cannot explain this result. We did not measure physical memory traffic.
 
-**Масштабирование.** На Xeon у Numba fused от 1 до 8 работников получаем 1,16×, на M5 2,99×. У Xeon медианы на 2, 4, 8 отличаются меньше чем на 2%. Самая низкая объединённая медиана на четырёх скрывает разброс. В отдельных сериях там 288,75 и 427,42 мс. Поэтому для этой VM разумная отправная точка — два работника. Условный 95% интервал отношения NumPy / Numba fused при двух работниках 2,82–4,34×, пересэмплировали целые раунды внутри двух серий. Это не интервал для всех будущих VM.
+**Scaling.** Fused Numba scaled by 1.16× from one to eight workers on Xeon and 2.99× on M5. Xeon medians for 2, 4 and 8 differed by less than 2%. Four workers had the lowest pooled median but separate series measured 288.75 and 427.42 ms. Two workers are a reasonable starting point on this VM. Resampling whole rounds within each series gave a conditional 95% interval of 2.82–4.34× for NumPy/fused Numba at two workers. This describes the observed sessions only.
 
-## Зависимость от нагрузки
+## Workload sensitivity
 
-Здесь каждому варианту разрешено выбрать лучший лимит по объединённой медиане. Отношения относятся к лучшей медиане NumPy в той же строке. Это описательное сравнение на dev, без независимой проверки выбранного лимита.
+We selected the best pooled median for each method and divided the best NumPy median in that row by it. This descriptive dev comparison lacks independent validation of the chosen worker limit.
 
-| Входы | Numba на M5 | Numba на Xeon | C++ на M5 | C++ на Xeon |
+| Inputs | Numba on M5 | Numba on Xeon | C++ on M5 | C++ on Xeon |
 |---|---:|---:|---:|---:|
-| Один | 5,22× | 4,59× | 5,11× | 4,47× |
-| Восемь разных | 5,23× | 3,52× | 5,94× | 4,52× |
-| Восемь с общим началом | 2,44× | 1,65× | 3,00× | 2,61× |
+| One | 5.22× | 4.59× | 5.11× | 4.47× |
+| Eight distinct | 5.23× | 3.52× | 5.94× | 4.52× |
+| Eight with shared prefix | 2.44× | 1.65× | 3.00× | 2.61× |
 
-При одном входе Numba и C++ на Xeon близки (57,49 и 58,98 мс). При общем начале C++ быстрее (154,00 против 242,90 мс). В C++ один загруженный блок весов используется для всех строк группы. В Numba строки обрабатываются по очереди. Общий префикс создаёт 48 групп вместо 152 при тех же 384 назначениях. Это правдоподобное объяснение различий, для причинного вывода нужен отдельный контроль порядка циклов.
+With one input Numba and C++ were close on Xeon (57.49 and 58.98 ms). For shared prefixes C++ was faster (154.00 versus 242.90 ms). C++ reuses a weight block across rows, while Numba processes rows in sequence. A shared prefix yields 48 groups versus 152 for the same 384 assignments. Isolating this explanation requires controlling loop order.
 
-## Отдельная серия по планировщикам
+## Separate scheduling study
 
-[140 замеров](schedules.csv) · [Медианы](policies.csv) · [Условия](schedule_env.json). Лимит восемь, mixed B=8. На Xeon медианы Numba fused при раздаче по кругу, балансировке и Adaptive равны 292,32, 293,19 и 291,00 мс. У C++ fused соответственно 231,92, 226,51 и 230,60 мс. При такой близости нет оснований выбирать сложный планировщик по этому запуску. На M5 старый Adaptive давал заметно худшее время. Его коэффициенты не перекалибровывались на x86.
+[140 measurements](schedules.csv) · [Medians](policies.csv) · [Conditions](schedule_env.json). At limit eight and mixed B=8, Xeon fused Numba medians were 292.32, 293.19 and 291.00 ms for round-robin, Balanced and Adaptive. Fused C++ took 231.92, 226.51 and 230.60 ms respectively. The small gaps give little reason to choose a more complex policy. The older Adaptive performed worse on M5. We reused its coefficients on x86.
 
-## Проверка и повтор
+## Verification and reproduction
 
-Все 840 основных и 140 дополнительных результатов на Xeon сверены с Transformers, максимум абсолютной ошибки меньше 6,56 × 10⁻⁷. Прошли семь тестов проекта, а также для каждого из двух семейств 324 пары tiny, 32 пары матриц и шесть отрицательных проверок. Сборка AVX2 прошла отдельный тест из 32 пар. Отложенные позиции test не использовались.
+All 840 main and 140 supplementary Xeon results matched Transformers with maximum absolute error below 6.56 × 10⁻⁷. Seven project tests passed. Each kernel family passed 324 tiny pairs, 32 matrix pairs and six negative checks. The AVX2 build passed a separate 32-pair test. All inputs came from dev.
 
-Для полного повтора запустите [ноутбук](../jit/colab.ipynb) на CPU x86-64 с AVX2 и FMA. Потребуется доступ к MedGemma для подготовки файлов. Ноутбук создаёт входы и эталон заново. При смене библиотек или машины проверяйте хеши перед прямым сопоставлением. Опубликованный прогон через CLI использовал готовые совпадающие файлы и [ревизию кода](https://github.com/deogratiusx/hppl-moe-cpu/tree/dae47e0ef9dca96d55f2b2d3a6e432e301e7ec04). Сравнение относится только к части C.
+Run the [notebook](../jit/colab.ipynb) on x86-64 with AVX2 and FMA. MedGemma access is required to regenerate inputs and reference outputs. Check hashes before comparing across libraries or machines. The published CLI run used identical prepared files and a [fixed code revision](https://github.com/deogratiusx/hppl-moe-cpu/tree/dae47e0ef9dca96d55f2b2d3a6e432e301e7ec04). This comparison covers C only.
 
-Для пересчёта опубликованных таблиц и графиков из корня репозитория достаточно NumPy и Matplotlib 3.8+.
+Regenerate the published tables and figures from the root with NumPy and Matplotlib 3.8+.
 
 ```bash
 python results/C/jit/analyze.py results/C/x86
 python results/C/x86/compare.py
 ```
 
-Иван предложил проверить переносимость на x86. Codex подготовил реализацию, провёл измерения в Colab, выполнил проверку и анализ.
+Ivan proposed checking x86 portability. Codex implemented the port, ran the Colab measurements and performed verification and analysis.

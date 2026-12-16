@@ -1,29 +1,29 @@
-# Что проверяет каждое сравнение
+# What each comparison measures
 
-Все времена относятся к экспертной ветви. Для каждой конфигурации сначала берём медиану пяти повторов, затем делим медиану контроля на медиану кандидата в том же сочетании слоя и запроса. Для общего числа используем медиану таких отношений. На диаграмме Саввы дополнительно показана медиана абсолютного времени по сочетаниям. Отношение двух столбцов может немного отличаться от медианы парных отношений. Диапазон между сочетаниями показывает чувствительность к входу и глубине. Повторы одного входа дают представление о шуме, а не о числе независимо выбранных запросов.
+All timings in the comparison tables cover the routed expert branch. Take the median of five repeats per configuration. Within each layer and prompt divide the control median by the candidate median. Report the median of these paired ratios. Savva’s plot also shows median absolute times across cases. The ratio of two such medians may differ from the median paired ratio. Variation across cases describes sensitivity to inputs and depth. Repeats of one input describe timing noise.
 
-## Общий знаменатель для доклада
+## Shared baseline
 
-- Последовательная реализация проходит исходные назначения напрямую. Она делает одну распаковку на пару «токен, эксперт» и использует тот же `project`, что и A, B и NumPy-контроль. Численный эталон `controls.serial` с другим обходом остаётся вне таймера. Прямой цикл входит в число измеряемых методов.
-- Восемь слотов FP32 — верхний бюджет. Метод без кэша может использовать один слот. Абсолютный пик RSS здесь не сравнивается. Счётчик распаковок включает полные копии BF16 → FP32 и не измеряет физический трафик DRAM.
-- Обработка входа и генерация показываются отдельно. При обработке входа пакет из восьми строк содержит соседние позиции одного текста. Основная генерация воспроизводит один поток. Дополнительная генерация собирает один шаг из четырёх независимых реальных трасс в пакет. Это replay конкурентной нагрузки, без сервера, очереди запросов и общего KV-кэша.
+- The direct serial loop expands weights once per token–expert assignment and applies the same `project` as A, B and the NumPy control. In the archived run we timed the direct loop and used `controls.serial` with a different traversal as the numerical reference outside the timer.
+- Eight FP32 slots form the upper budget. A method without a cache may use one. The expansion counter measures complete BF16 → FP32 copies. Peak RSS and physical DRAM traffic are separate quantities.
+- Prefill batches contain eight adjacent positions from one prompt. Main decode replays one stream. The additional concurrent replay batches one step from each of four independent recorded traces. It excludes server queues and shared KV-cache behavior.
 
-## A · Сохранение весов между шагами
+## A · Reusing weights between steps
 
-Сравниваем с последовательным циклом и с прямым LRU Нади. У обоих методов одинаковый обход назначений и один и тот же бюджет слотов. В дополнительном опыте с четырьмя потоками сравниваем A с тем же Aging LFU после отключения перехода на LRU. В коротких окнах prefill каждый кэш видит только два последовательных шага. Такие окна показывают повторное использование, а старение каждые четыре шага проверяется на более длинном decode.
+Compare with the serial loop and Nadezhda’s direct LRU. The cache variants share traversal and capacity. For four streams, disabling the LRU switch gives the aging LFU control. Each prefill window exposes only two consecutive steps to a cache. Longer decode sequences exercise aging every four steps.
 
-## B · Повторное использование весов внутри шага
+## B · Reusing weights within a step
 
-В сравнении «последовательный цикл → словарь → метод Саввы» первый переход проверяет эффект объединения назначений одного эксперта. Второй показывает вклад реализации Саввы поверх уже имеющейся группировки. Метод Саввы включает стабильную сортировку, обход сортировки для совпадающих маршрутов и прямой цикл при низкой повторяемости. Анализ фиксирует, сколько раз сработал каждый путь. Для дополнительного decode с четырьмя потоками есть контроль с принудительной сортировкой. Участок со словарём и LRU даёт сильный готовый контроль, где две идеи работают совместно.
+Comparing serial with a dictionary measures grouping. Comparing the dictionary with Savva’s implementation isolates the grouping strategy. B uses stable sorting, a shortcut for identical routes and a direct loop for low reuse. We count each path. The four-stream experiment also forces sorting as a control. Dictionary grouping with LRU tests both reuse mechanisms together.
 
-## C · Потоки и вычислительное ядро
+## C · Workers and multiplication
 
-NumPy с одним и двумя работниками проверяет собственно параллелизацию. NumPy с двумя и Numba с двумя при полной копии разделяют реализацию умножения и распаковку. Numba с копией и распаковкой по ходу умножения сравниваются при одинаковом числе работников, отдельно для одного и двух. Планировщик во всех этих вариантах циклический, с одним и тем же разбиением заданий. Более широкое масштабирование и выбор планировщика измерялись ранее. [Отчёт C о масштабировании на нескольких CPU](../C/x86/README.md)
+NumPy with one and two workers measures thread scaling. Two-worker NumPy and Numba with a full copy compare multiplication implementations at fixed conversion strategy. Compare full-copy and fused Numba with one worker and again with two. The schedule and assignment stay round-robin within each pair. The [cross-CPU study](../C/x86/README.md) covers wider scaling and scheduler selection.
 
-## Границы выводов
+## Scope
 
-Каждый вариант в таблице измерен от входа до выхода экспертной ветви. Отношения рассчитаны внутри каждого компьютера. Платформы различаются архитектурой, памятью, системным ПО и BLAS. Наблюдаемые ускорения нельзя перемножать. A и B сокращают число полных распаковок, C меняет их устройство, поэтому их вклад зависит от общего вычислительного пути. Токены в секунду и время до первого токена сняты отдельно у штатного полного движка.
+Timings span the routed branch from input to output on each machine. Platforms differ in architecture, memory, system software and BLAS. A and B reduce full expansion counts and C changes how conversion happens. Their effects overlap and cannot be multiplied. Stock engine generation rate and time to first text were measured separately.
 
-В основной серии есть 120 пакетов prefill, 480 шагов decode одного потока и 120 пакетов из четырёх потоков decode. На всех 120 пакетах prefill и всех пакетах decode из четырёх потоков метод B использовал сортировку. На 480 одиночных шагах он использовал прямой путь. Кэш A переключался на LRU на 460 из 480 одиночных шагов. В prefill и в decode из четырёх потоков рабочий набор всегда превышал восемь экспертов. [Покрытие путей по типам нагрузки](route-coverage.csv)
+We recorded 120 prefill batches, 480 single-stream steps and 120 four-stream batches. B sorted every prefill and four-stream batch and used the direct path for all 480 single-stream steps. A switched to LRU on 460 of 480 single-stream steps. Prefill and four-stream working sets always exceeded eight experts. [Path coverage by workload](route-coverage.csv)
 
-Отдельный замер на слое 0 использует уже зафиксированные позиции 1–12 набора MedGemma dev. У восьми текстов общего префикса каждый шаг содержит ровно восемь разных экспертов, у восьми разных текстов их 14–28. Это даёт контролируемый случай для сравнения LRU с Aging LFU и прямой обработки совпадающих маршрутов со стабильной сортировкой. Выходы этой серии проверяются против сохранённого эталона Transformers.
+A separate layer-zero comparison uses MedGemma dev positions 1–12. Eight shared-prefix prompts select exactly eight distinct experts per step, versus 14–28 for eight distinct prompts. This lets us compare LRU with aging LFU and the identical-route shortcut with stable sorting. Saved Transformers outputs serve as the reference.

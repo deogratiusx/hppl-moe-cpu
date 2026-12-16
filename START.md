@@ -1,25 +1,25 @@
-# Первый коммит в проекте MedGemma 2
+# First commit to the MedGemma 2 project
 
-Работаем втроём в [общем репозитории](https://github.com/deogratiusx/hppl-moe-cpu). **Форк не нужен.** У каждого своя ветка. Отправьте Ивану в общий чат свой логин GitHub или ссылку на профиль и примите приглашение в репозиторий. Скачать код можно сразу. Для `git push` понадобится принятый доступ.
+We share [one repository](https://github.com/deogratiusx/hppl-moe-cpu) with one branch per contributor. Send Ivan your GitHub username or profile link in the team chat and accept the invitation for push access. Anyone can clone the project.
 
-| Кто | Ветка | Задание | Что коммитить |
+| Contributor | Branch | Task | Files to commit |
 |---|---|---|---|
-| Надя · A | [`study/cache`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/cache) | [Кэширование](tasks/A.md) | `a_cache.py`, `test_a.py`, `results/A/` |
-| Савва · B | [`study/group`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/group) | [Группировка](tasks/B.md) | `b_group.py`, `test_b.py`, `results/B/` |
-| Иван · C | [`study/threads`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/threads) | [Потоки CPU](tasks/C.md) | `c_parallel.py`, `test_c.py`, `results/C/` |
+| Nadezhda · A | [`study/cache`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/cache) | [Caching](tasks/A.md) | `a_cache.py`, `test_a.py`, `results/A/` |
+| Savva · B | [`study/group`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/group) | [Grouping](tasks/B.md) | `b_group.py`, `test_b.py`, `results/B/` |
+| Ivan · C | [`study/threads`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/threads) | [CPU threads](tasks/C.md) | `c_parallel.py`, `test_c.py`, `results/C/` |
 
-## 1. Скачайте проект и переключитесь на свою ветку
+## 1. Clone the project and switch branches
 
-Откройте терминал в папке для проектов. Если репозиторий уже скачан, откройте его папку и выполните только `git fetch origin` вместо двух команд ниже.
+Open a terminal in your projects directory. For an existing clone, run `git fetch origin` from the project root and skip the clone step.
 
 ```bash
 git clone https://github.com/deogratiusx/hppl-moe-cpu.git
 cd hppl-moe-cpu
 ```
 
-Выполните **только свою** команду. Все три ветки уже созданы.
+Run only the command for your role. All three branches already exist.
 
-| Надя | Савва | Иван |
+| Nadezhda | Savva | Ivan |
 |---|---|---|
 | `git switch study/cache` | `git switch study/group` | `git switch study/threads` |
 
@@ -28,11 +28,11 @@ git branch --show-current
 git pull --ff-only
 ```
 
-Первая команда должна показать вашу ветку. Вторая подтягивает её последние изменения. Перед следующим сеансом работы снова проверьте ветку и выполните `git pull --ff-only`, когда все свои изменения уже сохранены в коммитах.
+The first command shows your branch. The second downloads the latest changes. Before the next session, commit your work, check the branch and run `git pull --ff-only`.
 
-## 2. Проверьте запуск без скачивания весов
+## 2. Run a smoke test with synthetic weights
 
-В macOS или Linux с Python 3.11–3.13 выполните команды ниже.
+On macOS or Linux with Python 3.11–3.13, run the following commands.
 
 ```bash
 python3 -m venv .venv
@@ -41,19 +41,19 @@ python -m pip install -r requirements.txt
 python bench.py --mode tiny --repeat 2 --out runs/smoke
 ```
 
-В Windows PowerShell используйте `py -m venv .venv`, затем `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` и `.\.venv\Scripts\python.exe bench.py --mode tiny --repeat 2 --out runs/smoke`.
+In Windows PowerShell, run `py -m venv .venv`, then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` and `.\.venv\Scripts\python.exe bench.py --mode tiny --repeat 2 --out runs/smoke`.
 
-Появился файл `runs/smoke/DONE` — проверка прошла. Для повторного запуска укажите новое имя папки, например `runs/smoke2`. Для старта не нужны GPU, доступ к MedGemma или токен Hugging Face.
+A successful test creates `runs/smoke/DONE`. Choose a new directory for the next run, such as `runs/smoke2`. The test works on a CPU without a model download or Hugging Face account.
 
-Откройте задание из таблицы. Если работаете с агентом, откройте в нём папку репозитория и передайте ему сообщение.
+Open your assignment from the table. If you use an agent, open the repository folder and give it this prompt.
 
-> Прочитай AGENTS.md и PROTOCOL.md. Определи мою роль по текущей ветке, открой её задание и помоги выполнить его по шагам. Начни с проверки tiny. Объясняй алгоритм, тесты и замеры так, чтобы я мог самостоятельно защитить работу. Работай только в моей ветке.
+> Read AGENTS.md and PROTOCOL.md. Identify my role from the branch and open the task. Help me work through it starting with the tiny test. Explain the algorithm, tests and measurements so I can defend the work myself. Work only on my branch.
 
-## 3. Сохраните изменения и отправьте на GitHub
+## 3. Commit and push to GitHub
 
-`git status` показывает изменённые файлы. Через `git add` выберите только готовые файлы своей роли. Для первого коммита с реализацией используйте одну строку из таблицы.
+Use `git status` to inspect changes. Stage only completed files for your role with `git add`. For the first implementation commit, choose the command in your column.
 
-| Надя | Савва | Иван |
+| Nadezhda | Savva | Ivan |
 |---|---|---|
 | `git add a_cache.py` | `git add b_group.py` | `git add c_parallel.py` |
 
@@ -64,12 +64,12 @@ git commit -m "Add first implementation"
 git push -u origin HEAD
 ```
 
-`git commit` сохраняет выбранные изменения локально, `git push` публикует их в текущей ветке. Перед отправкой проверьте, что `git status` показывает вашу ветку. Из просмотра длинного diff можно выйти клавишей `q`. Не публикуйте токены, веса, `.venv/` или `cache/`.
+`git commit` records staged changes locally and `git push` publishes them on your current branch. Verify the branch first. Press `q` to close a long diff. Keep tokens, model weights, `.venv/` and `cache/` private.
 
-Для следующих изменений повторяйте `git add` с именами нужных файлов, `git commit -m "Описание изменений"` и `git push`. Например, когда у Нади будут готовы тесты и отчёт, их можно добавить командой `git add test_a.py results/A/`.
+For further changes, stage the relevant files, run `git commit -m "Describe the changes"` and push. For example, Nadezhda can stage tests and results with `git add test_a.py results/A/`.
 
-## 4. Передайте результат на проверку
+## 4. Submit for review
 
-На GitHub откройте [Pull requests](https://github.com/deogratiusx/hppl-moe-cpu/pulls) → **New pull request**. Выберите `base: main` и `compare: ваша ветка`. Нажмите **Create pull request**, добавьте команды запуска, выводы и прогноз для MedGemma 2. Скиньте ссылку в чат. Новые коммиты в этой ветке попадут в тот же PR.
+On GitHub, open [Pull requests](https://github.com/deogratiusx/hppl-moe-cpu/pulls) and select **New pull request**. Choose `main` as the base and your branch for comparison. Select **Create pull request**, add commands, findings and your MedGemma 2 prediction, then share the link with the team. Further pushes update the same PR.
 
-Иван объединит три работы и запустит [финальный эксперимент](PROTOCOL.md) на одном CPU. В `main` напрямую не отправляем. Если `push` вернул `403`, проверьте, что приняли приглашение именно тем аккаунтом, который используется в Git. При ошибке `non-fast-forward` не используйте `--force`, отправьте текст ошибки в чат.
+Ivan integrates the three branches and runs the [final experiment](PROTOCOL.md) on one CPU. Use a PR for changes to `main`. For a 403 error, confirm that Git uses the account that accepted the invitation. For a non-fast-forward error, share the error with the team and avoid force-pushing.

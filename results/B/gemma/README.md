@@ -1,64 +1,64 @@
-# Gemma 4 · Группировка экспертов на CPU
+# Gemma 4 · Expert grouping on CPU
 
-**На восьми текстах с разным началом наша группировка ускорила экспертную ветвь слоя 0 в 1,40 раза относительно последовательного обхода.** Это результат дополнительной серии из девяти повторов. В ней наша версия затратила на 1,2% больше времени, чем словарная группировка. При общем начале всех восьми текстов ускорение к последовательному обходу в основной серии достигло 2,92×.
+**Grouping sped up the layer-zero expert branch by 1.40× over serial on eight distinct prompts.** In this nine-repeat confirmation our version took 1.2% longer than dictionary grouping. With eight prompts sharing a prefix the main series reached 2.92× over serial.
 
-Измеряли `google/gemma-4-26B-A4B-it`, ревизия `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. Использовали реальные веса 128 экспертов слоя 0 в BF16, входные векторы, назначения и коэффициенты маршрутизатора из `trace.npz`. Результат сравнивали с расчётом Transformers из `oracle.npz`. Проверены контрольные суммы SHA-256 всех четырёх файлов. Время обработки остальных слоёв, внимания и генерации текста не измеряли. Это контрольный опыт на Gemma 4. Финальная проверка на MedGemma 2 остаётся за координатором.
+We used `google/gemma-4-26B-A4B-it` at `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, real BF16 weights for 128 layer-zero experts and vectors, assignments and coefficients from `trace.npz`. We compared outputs to Transformers in `oracle.npz` and verified all four SHA-256 checksums. The timer excludes other layers, attention and generation. This Gemma 4 control preceded the coordinator’s MedGemma 2 run.
 
-## Основной прогон
+## Main run
 
-B — число одновременно обрабатываемых текстов. На каждую строку приходится восемь назначений. Для разных начал используем `mixed`, для чередования исходных текстов и текстов с общей инструкцией — `half`, для одинакового начала всех текстов — `shared`. В `shared` все измеряемые позиции совпадают, что особенно выгодно для группировки.
+B is the number of simultaneous texts. Each row has eight assignments. `mixed` uses different openings, `half` alternates original and shared-instruction prompts, and `shared` uses the same opening throughout. All measured positions coincide in `shared`, favoring grouping.
 
-Медианы времени в миллисекундах за шесть позиций `dev`. Каждый метод прошёл один прогрев и три измерения в перемешанном порядке. Столбец Δ показывает изменение времени нашей версии относительно словаря. Отрицательное значение означает экономию. Лучший контроль выбирали по медиане среди `serial`, `lru`, `group` и `combined`. Последний объединяет словарную группировку и кэш распакованных весов.
+Median milliseconds for six `dev` positions, one warm-up and three shuffled repeats. Negative Δ means less time than the dictionary. The best control has the lowest median among `serial`, `lru`, `group` and `combined`. The last combines dictionary grouping and caching.
 
-| Входы | B | R | Распаковки serial → b_group | serial | group | b_group | Ускорение к serial | Δ к group | Лучший контроль, мс |
+| Inputs | B | R | Expansions, serial → b_group | serial | group | b_group | Speedup over serial | Δ vs group | Best control, ms |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| mixed | 1 | 1,00 | 48 → 48 | 223,2 | 232,6 | 239,4 | 0,93× | +3,0% | combined · 181,7 |
-| half | 1 | 1,00 | 48 → 48 | 346,7 | 343,1 | 347,4 | 1,00× | +1,3% | combined · 285,4 |
-| shared | 1 | 1,00 | 48 → 48 | 489,5 | 488,4 | 488,4 | 1,00× | ≈0,0% | combined · 395,5 |
-| mixed | 4 | 2,06 | 192 → 93 | 1033,7 | 702,7 | 721,4 | 1,43× | +2,7% | lru · 643,1 |
-| half | 4 | 2,26 | 192 → 85 | 1621,1 | 1533,6 | 1498,0 | 1,08× | −2,3% | lru · 1312,2 |
-| shared | 4 | 4,00 | 192 → 48 | 1957,7 | 1303,2 | 1298,6 | 1,51× | −0,4% | lru · 918,8 |
-| mixed | 8 | 2,89 | 384 → 133 | 2403,7 | 1554,7 | 1312,5 | 1,83× | −15,6% | combined · 1342,1 |
-| half | 8 | 3,69 | 384 → 104 | 4619,0 | 2408,8 | 2483,4 | 1,86× | +3,1% | combined · 2390,3 |
-| shared | 8 | 8,00 | 384 → 48 | 3120,1 | 1126,0 | 1067,4 | 2,92× | −5,2% | combined · 1049,4 |
+| mixed | 1 | 1.00 | 48 → 48 | 223.2 | 232.6 | 239.4 | 0.93× | +3.0% | combined · 181.7 |
+| half | 1 | 1.00 | 48 → 48 | 346.7 | 343.1 | 347.4 | 1.00× | +1.3% | combined · 285.4 |
+| shared | 1 | 1.00 | 48 → 48 | 489.5 | 488.4 | 488.4 | 1.00× | ≈0.0% | combined · 395.5 |
+| mixed | 4 | 2.06 | 192 → 93 | 1033.7 | 702.7 | 721.4 | 1.43× | +2.7% | lru · 643.1 |
+| half | 4 | 2.26 | 192 → 85 | 1621.1 | 1533.6 | 1498.0 | 1.08× | −2.3% | lru · 1312.2 |
+| shared | 4 | 4.00 | 192 → 48 | 1957.7 | 1303.2 | 1298.6 | 1.51× | −0.4% | lru · 918.8 |
+| mixed | 8 | 2.89 | 384 → 133 | 2403.7 | 1554.7 | 1312.5 | 1.83× | −15.6% | combined · 1342.1 |
+| half | 8 | 3.69 | 384 → 104 | 4619.0 | 2408.8 | 2483.4 | 1.86× | +3.1% | combined · 2390.3 |
+| shared | 8 | 8.00 | 384 → 48 | 3120.1 | 1126.0 | 1067.4 | 2.92× | −5.2% | combined · 1049.4 |
 
-R — общее число назначений, делённое на сумму числа разных экспертов по шагам. В `mixed` при B = 8 потребовалось на 251 распаковку меньше из 384. Все 384 назначения обработаны. При B = 1 число распаковок не меняется. При B = 4 упорядочение по R не совпадает с упорядочением по ускорению. R помогает описать экономию распаковок, но не определяет время однозначно.
+R divides total assignments by the sum of distinct experts per step. At B=8 on `mixed` we saved 251 of 384 expansions while processing every assignment. At B=1 expansion counts stayed constant. At B=4 ranking by R differs from ranking by speedup. R describes potential conversion savings, while timing depends on other factors too.
 
-![Время на Gemma 4 в сравнении с последовательным обходом и словарём](grouping.png)
+![Gemma 4 timings against serial and dictionary grouping](grouping.png)
 
-**Сравнение реализаций.** На B = 8 интервалы от минимума до максимума для нашей версии и словаря пересекаются во всех трёх случаях. На разных началах диапазоны составляют 1266–1460 и 1201–1583 мс соответственно. Предыдущая версия на этом пакете показала 1248 мс, безусловная сортировка — 1354 мс. На общем начале все три замера `combined` быстрее `b_group`. Данных для вывода о стабильном преимуществе нашей сортировки над словарём нет.
+**Implementation comparison.** At B=8 our range overlapped the dictionary range in every workload. For distinct prompts the ranges were 1266–1460 and 1201–1583 ms respectively. The previous version took 1248 ms and unconditional sorting 1354 ms. With shared prefixes, `combined` beat `b_group` in all three trials. Sorting showed no consistent advantage over the dictionary.
 
-**Разброс между сериями.** При B = 1 в `mixed` и `half` используется один и тот же вход. Время `serial` на нём изменилось с 223 до 347 мс. Поэтому сравниваем методы внутри одной строки таблицы. Влияние нагрузки машины и изменения частоты процессора не измерялось.
+**Variation.** At B=1, `mixed` and `half` used identical input. The `serial` time changed from 223 to 347 ms. Compare within each row. Machine load and CPU frequency changes were unmeasured.
 
-[Все 189 замеров](measurements.csv) · [63 медианы с диапазонами](summary.csv) · [Среда и хеши](environment.json)
+[189 measurements](measurements.csv) · [63 medians and ranges](summary.csv) · [Environment and hashes](environment.json)
 
-## Дополнительная проверка на разных текстах
+## Confirmation with distinct prompts
 
-На `mixed` при B = 8 разница со словарём в первой серии была самой большой. Для проверки повторили расчёт в отдельном процессе с теми же шестью позициями, весами и кодом. Оставили четыре контрольных метода и `b_group`. Сделали один прогрев каждого метода и девять измерений. Медианы двух серий считали отдельно.
+The largest initial dictionary gap occurred on `mixed` at B=8. We repeated the six positions in a fresh process with identical weights and code. Each of four controls and `b_group` ran once for warm-up and nine times for measurement. We kept both series separate.
 
-| Метод | Медиана, мс | Размах от минимума до максимума, мс | Распаковки | Ускорение к serial |
+| Method | Median, ms | Min–max, ms | Expansions | Speedup over serial |
 |---|---:|---:|---:|---:|
-| serial | 2319,3 | 2169–3982 | 384 | 1,00× |
-| lru | 1736,5 | 1690–3113 | 239 | 1,34× |
-| group | 1641,3 | 1597–3111 | 133 | 1,41× |
-| combined | 1615,9 | 1597–3974 | 130 | 1,44× |
-| b_group | 1660,4 | 1578–3066 | 133 | 1,40× |
+| serial | 2319.3 | 2169–3982 | 384 | 1.00× |
+| lru | 1736.5 | 1690–3113 | 239 | 1.34× |
+| group | 1641.3 | 1597–3111 | 133 | 1.41× |
+| combined | 1615.9 | 1597–3974 | 130 | 1.44× |
+| b_group | 1660.4 | 1578–3066 | 133 | 1.40× |
 
-**Что воспроизвелось.** В каждом из девяти раундов `b_group` был быстрее последовательного обхода. По медианам выигрыш по времени составил 28,4%. По сравнению со словарём наша версия оказалась быстрее только в трёх раундах из девяти. Экономия 15,6% из первой серии не подтвердилась. Во второй серии медианное время `b_group` было на 1,2% больше, чем у `group`, и на 2,8% больше, чем у `combined`. В последних трёх раундах выросло время сразу нескольких методов. Все раунды сохранены и включены в расчёт.
+**Repeatability.** In all nine rounds `b_group` beat serial with a median time reduction of 28.4%. It beat the dictionary in only three rounds. The initial 15.6% saving disappeared. Median time was 1.2% above `group` and 2.8% above `combined`. Several methods slowed down in the last three rounds. We retained every round.
 
-[45 измерений](mixed8/measurements.csv) · [Сводка](mixed8/summary.csv) · [Среда](mixed8/environment.json) · [Проверка](mixed8/audit.json)
+[45 measurements](mixed8/measurements.csv) · [Summary](mixed8/summary.csv) · [Environment](mixed8/environment.json) · [Audit](mixed8/audit.json)
 
-## Профиль и корректность
+## Profile and correctness
 
-В [отдельном профиле](profile.csv) при B = 8 на `mixed` операции с матрицами и активацией занимали 1328,80 мс, распаковка весов — 626,97 мс. На выбор пути и подготовку индексов вместе пришлось 0,70 мс, на сбор строк — 0,52 мс, возврат результатов — 2,85 мс, взвешивание — 1,84 мс. Около 99,7% суммы медиан отдельных этапов приходится на вычисления и распаковку. Времена профиля собраны отдельно от основной серии. Складывать их с результатами таблицы нельзя.
+In a [separate profile](profile.csv) of `mixed` at B=8, matrix operations and activation took 1328.80 ms, weight expansion 626.97 ms, dispatch and index preparation 0.70 ms, gather 0.52 ms, scatter 2.85 ms and weighting 1.84 ms. Computation and expansion account for about 99.7% of the sum of stage medians. These timings belong to a separate run.
 
-- [Все 11 тестов](tests.txt) прошли. При каждом измерении стенд сверял форму, FP32, конечность и поэлементное отклонение от эталона. Допуск равен `2e-5 + 2e-5 × abs(ref)`.
-- [Проверка результатов](audit.json) заново рассчитала медианы и число распаковок всех вариантов по маршрутам. Дополнительно `b_group` обработал 12 позиций `dev` во всех девяти случаях с единственным слотом FP32 объёмом 22,69 МиБ. Максимальная абсолютная ошибка составила 2,3842 × 10⁻⁶. В сравнительных замерах стенд предоставлял всем методам восемь слотов.
-- Среда macOS x86_64, Python 3.12.4, NumPy 2.4.3. Стенд запросил один поток BLAS. В среде недоступно название CPU, фактическое число потоков BLAS не подтверждено.
+- [All 11 tests](tests.txt) passed. Each measurement checked shape, FP32 type, finiteness and per-element error within `2e-5 + 2e-5 × abs(ref)`.
+- The [audit](audit.json) recomputed medians and expected expansion counts from routes. In all nine workloads `b_group` also ran 12 `dev` positions with a single 22.69 MiB FP32 slot. Maximum absolute error was 2.3842 × 10⁻⁶. All methods received eight slots for comparative timings.
+- macOS x86_64, Python 3.12.4, NumPy 2.4.3. We requested one BLAS thread. The environment exposed neither CPU model nor actual BLAS thread count.
 
-## Воспроизведение
+## Reproduction
 
-Файлы роли B размещаются в корне [учебного проекта](https://github.com/deogratiusx/hppl-moe-cpu/tree/91ea241d41d51ff271ab6dd3ee545573378bd16b) с сохранением путей. Нужны исходные файлы проекта, включая `checksums.json`, `trace.npz` и `oracle.npz`. Веса загружаются отдельно. Каждый запуск использует новый каталог.
+Use the [course repository](https://github.com/deogratiusx/hppl-moe-cpu/tree/91ea241d41d51ff271ab6dd3ee545573378bd16b) with the original paths for B, `checksums.json`, `trace.npz` and `oracle.npz`. Download the weights separately and choose a new directory for each run.
 
 ```bash
 python -m pip install -r requirements.txt matplotlib
@@ -74,4 +74,4 @@ python report.py runs/b-gemma-repeat
 python results/B/verify_real.py runs/b-gemma-repeat --mixed8 > runs/b-gemma-repeat/audit.json
 ```
 
-[Алгоритм, тесты на синтетических данных и прогноз для MedGemma 2](../README.md)
+[Algorithm, synthetic checks and MedGemma 2 prediction](../README.md)
