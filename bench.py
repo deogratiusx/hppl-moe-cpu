@@ -94,9 +94,14 @@ def describe(args):
                 cpu = line.split(":", 1)[1].strip()
                 break
     if sys.platform == "darwin":
-        cpu = subprocess.check_output(
-            ["sysctl", "-n", "machdep.cpu.brand_string"], text=True
-        ).strip()
+        try:
+            cpu = subprocess.check_output(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            cpu = cpu or platform.machine()
     return dict(
         args=vars(args),
         revision=version,
@@ -129,7 +134,8 @@ def run(args):
     folder.mkdir(parents=True, exist_ok=False)
     details = describe(args)
     if args.mode != "tiny":
-        details["model"] = {"repo": GEMMA, "revision": REV, **hashes}
+        repo, revision = (MEDGEMMA, MED_REV) if args.mode == "medgemma" else (GEMMA, REV)
+        details["model"] = {**hashes, "repo": repo, "revision": revision}
     details["slot_mib"] = store.size_bytes / args.slots / 2**20
     details["scripts"] = {f.name: sha(f) for f in ROOT.glob("*.py")}
     (folder / "environment.json").write_text(json.dumps(details, indent=2))

@@ -4,6 +4,7 @@ import csv
 import json
 import statistics
 import sys
+from math import isfinite
 from pathlib import Path
 from collections import defaultdict
 
@@ -12,21 +13,34 @@ def summarize(folder):
     if not (folder / "DONE").is_file():
         raise ValueError(f"{folder} is incomplete")
     settings = json.loads((folder / "environment.json").read_text())["args"]
+    expected = {
+        (workload, batch, method, repeat)
+        for workload in settings["workload"]
+        for batch in settings["batch"]
+        for method in settings["methods"]
+        for repeat in range(1, settings["repeat"] + 1)
+    }
+    recorded = set()
     samples = defaultdict(list)
     with (folder / "measurements.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
-            samples[(row["workload"], int(row["batch"]), row["method"])].append(row)
+            cell = row["workload"], int(row["batch"]), row["method"]
+            key = (*cell, int(row["rep"]))
+            if key not in expected or key in recorded:
+                raise ValueError(f"Unexpected or repeated measurement: {key}")
+            elapsed = float(row["wall_ms"])
+            if not isfinite(elapsed) or elapsed <= 0:
+                raise ValueError(f"Invalid elapsed time: {key}")
+            recorded.add(key)
+            samples[cell].append(row)
+    if recorded != expected:
+        raise ValueError(f"Missing measurements: {len(expected - recorded)}")
     result = []
     for workload in settings["workload"]:
         for batch in settings["batch"]:
 
             def rows(method):
-                s = samples[workload, batch, method]
-                if sorted(int(r["rep"]) for r in s) != list(
-                    range(1, settings["repeat"] + 1)
-                ):
-                    raise ValueError("Missing or repeated timing")
-                return s
+                return samples[workload, batch, method]
 
             methods = settings["methods"]
 
