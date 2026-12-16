@@ -1,70 +1,77 @@
 # MedGemma 2 on CPU
 
-High Performance Python Lab final project · Skoltech
+High Performance Python Lab · Skoltech · Nadezhda Kulakova, Savva Shitsle and Ivan Kutelev
 
-We studied how grouping tokens, caching converted weights and changing the matrix multiplication loop affect CPU inference in Google’s MedGemma 2 26B-A4B-it. The application is local clinical documentation. Our benchmark uses synthetic prompts and measures computational performance. The [layer-zero prompt translations](PROTOCOL.md#english-translations-of-the-synthetic-prompts) explain the original Russian test inputs.
+Can a clinic run a medical language model locally on a CPU? We ran **MedGemma 2 26B-A4B-it** with llama.cpp, then isolated one expensive operation for a Python experiment. The router selects eight experts for each token at each layer. A simple loop converts the same expert’s weights from BF16 to FP32 every time a token needs them. How much work can we avoid?
 
-## Run the project
+**Our fastest implementation grouped tokens by expert and used two workers.** A Numba loop converted each weight as it multiplied it, so it never built a complete FP32 copy. We timed the routed expert branch at five layers on identical inputs. The full model ran separately with the stock engine. We did not measure a change in end-to-end generation speed or clinical quality.
 
-Use Python 3.11 or 3.12. Run these commands from the repository root in a virtual environment. The synthetic examples need only a CPU and the packages in `requirements.txt`.
+| Expert-branch speedup over serial NumPy | Apple M5 | Ryzen 5 5600U |
+|---|---:|---:|
+| Processing input, eight tokens per batch | 6.99× | 17.10× |
+| Generating text, one token per step | 5.85× | 10.42× |
+
+[Final report and controls](results/team/README.md) · [Experiment index](results/README.md) · [Verification](docs/VERIFICATION.md) · [Presentation guide](docs/TALK.md)
+
+## Check the numbers without installing packages
+
+Run this from the repository root with Python 3.11 or 3.12. It reads the two raw timing logs, recomputes eight speedups and checks them against [comparisons.csv](results/team/comparisons.csv). It needs no model, account or network access.
+
+```bash
+python results/team/verify.py
+```
+
+Read the rows marked `serial_direct` for the table above. The logs call input processing `prefill` and single-token steps `decode`. The `jit2` rows isolate the effect of removing the copy while keeping Numba and two workers fixed. For each CPU and phase we divide median times from five rounds on the same input and layer, then take the median of those 20 ratios.
+
+![Speedups for five implementations against direct serial NumPy on each CPU](results/team/talk/impact.png)
+
+## Run the code on a CPU
+
+Use a virtual environment and a fresh output directory for each run. The small synthetic example exercises all three contributions without downloading model weights. Its timings depend heavily on overhead.
 
 ```bash
 python -m pip install -r requirements.txt
 python -m unittest discover -v
-python bench.py --mode tiny --repeat 2 --methods serial lru group combined a_cache b_group c_parallel --out runs/quick-check
+python bench.py --methods serial lru group combined a_cache b_group c_parallel --workers 2 --repeat 2 --out runs/quick-check
 python report.py runs/quick-check
 python plot.py runs/quick-check
 ```
 
-Look for `DONE`, `summary.csv` and `speedup.svg` in the output directory. Choose a new output directory for each run. Bash and PowerShell can both run the commands above. Benchmark times depend on the machine.
+Look for `DONE` after numerical validation, `summary.csv` for timings and full weight conversions, and `speedup.svg` for a comparison against serial. One optional test is skipped when Numba is absent.
 
-To check the two Numba kernels and regenerate the figures from archived measurements, install the optional dependencies below. The check uses synthetic weights. Run it from the repository root.
+### Compare the two Numba kernels
 
 ```bash
-python -m pip install numba matplotlib
-PYTHONPATH=.:results/C/jit:results/C/neon python results/C/jit/check.py
+python -m pip install numba
+python -m results.C.jit.check
+python bench.py --methods serial group c_parallel jit_copy jit_fused --workers 2 --repeat 3 --out runs/kernels
+python report.py runs/kernels
+python plot.py runs/kernels
+```
+
+Compare `jit_copy` and `jit_fused`. The latter should report zero full expansions. It still reads and converts individual weights. Both use the same grouping and scheduling code. Each method gets a warm-up before measured rounds.
+
+## Follow one token through the code
+
+Start with [the input arrays and arithmetic](core.py) and [the serial loop](controls.py). The router has already selected the experts and their coefficients. Each implementation must return the same weighted sum in router order, within [FP32 tolerances](docs/VERIFICATION.md).
+
+| Contributor | Question | Code and evidence |
+|---|---|---|
+| A · Nadezhda Kulakova | Which converted weights should stay in RAM between steps? | [Adaptive eviction](a_cache.py) · [Tests](tests/test_a.py) · [Study](results/A/README.md) |
+| B · Savva Shitsle | Can several tokens use one conversion within a step? | [Grouping and scatter](b_group.py) · [Tests](tests/test_b.py) · [Study](results/B/README.md) |
+| C · Ivan Kutelev | How should workers share groups? Can multiplication consume BF16 directly? | [Scheduling](c_parallel.py) · [Numba](results/C/jit/jit_kernel.py) · [Tests](tests/test_c.py) · [Study](results/C/README.md) |
+
+## Reproduce the analysis or collect new data
+
+- **Rebuild the tables and plots** from the archived measurements with the commands below. These scripts rewrite the derived files under `results/team/`. [Figure sources by slide](results/team/talk/README.md)
+- **Measure a real layer** with [MedGemma access](docs/MEDGEMMA.md) and the [layer-zero protocol](docs/PROTOCOL.md). The [synthetic prompt translations](docs/PROTOCOL.md#english-translations-of-the-synthetic-prompts) explain the fixed Russian inputs.
+- **Repeat the original five-layer timings** using the [recorded inputs and code revisions](results/team/benchmark/README.md). This requires the original traces and expert arrays, which are outside Git. The public logs support independent analysis of the reported results.
+
+```bash
+python -m pip install -r requirements.txt matplotlib
+python results/team/analyze.py results/team
+python results/team/analyze_patterns.py results/team
 python results/team/talk/figures.py
 ```
 
-In PowerShell, set `$env:PYTHONPATH = '.;results/C/jit;results/C/neon'` before running `python results/C/jit/check.py`.
-
-## What we measured
-
-The full model ran on a Ryzen 5 5600U with stock llama.cpp and IQ2_M GGUF weights. With four synthetic prompts, we captured token vectors, selected expert IDs and routing coefficients. The replay evaluates the routed branch independently at layers 0, 7, 14, 22 and 29 with Google’s original BF16 expert weights. Both CPUs received identical replay inputs.
-
-Every token has eight expert assignments in a layer. Several tokens may need the same expert, and a selected expert may reappear at the next step. Each implementation returns the same weighted sum of expert outputs. We changed how weights are reused and how that sum is computed.
-
-| Contributor | Question | Implementation |
-|---|---|---|
-| Nadezhda Kulakova | Which converted weights should stay in RAM between steps? | [Adaptive eviction](a_cache.py) |
-| Savva Shitsle | When can several tokens share one weight conversion? | [Grouping and restoration of router order](b_group.py) |
-| Ivan Kutelev | How should workers share groups, and can we avoid building a full FP32 copy? | [Thread scheduling](c_parallel.py) and [Numba](results/C/jit/jit_kernel.py) |
-
-Savva’s [Gemma 4 experiments](results/B/gemma/README.md) include a nine-repeat confirmation on eight distinct inputs. They are a separate layer-zero comparison. The table below uses the integrated MedGemma 2 replay.
-
-## Results
-
-The fastest tested configuration used dictionary grouping, two round-robin workers and Numba. Its multiplication loop widens one BF16 weight at the point of use, avoiding a full FP32 copy. Each value below is the median of 20 paired speedups across four prompts and five layers. Each pair uses median times from five measured rounds after warm-up.
-
-| Comparison | Workload | Apple M5 | Ryzen 5 5600U |
-|---|---|---:|---:|
-| Grouped, fused Numba vs. direct serial NumPy | Input processing | 6.99× | 17.10× |
-| Grouped, fused Numba vs. direct serial NumPy | Single-token steps | 5.85× | 10.42× |
-| Fused Numba vs. full-copy Numba, both with two workers | Input processing | 2.71× | 5.70× |
-| Fused Numba vs. full-copy Numba, both with two workers | Single-token steps | 4.33× | 7.56× |
-| Stable grouping vs. direct serial NumPy | Input processing | 1.71× | 1.66× |
-| Adaptive eviction vs. direct LRU | Input processing | 1.09× | 1.11× |
-
-Stable grouping performed similarly to dictionary grouping. Adding LRU to the dictionary increased input-processing time by about 5% and improved single-token steps by 1.12× on M5 and 1.22× on Ryzen. The fused loop has no complete FP32 copy for that cache to retain.
-
-The stock full-model test processed a 501-token input in 8.86 seconds to first visible text and generated 12.54 tokens/s. At 4,096 input tokens the respective medians were 81.53 seconds and 9.94 tokens/s. These are separate baseline measurements. The Python changes were evaluated at the expert-branch level. A full-engine speedup and clinical quality remain unmeasured.
-
-## Verify the evidence
-
-- [Raw measurements, paired results and controls](results/team/README.md) · [Benchmark method](results/team/METHOD.md) · [Pairwise CSV](results/team/comparisons.csv)
-- [Correctness checks](VERIFICATION.md) · [Figure generation](results/team/talk/README.md) · [Full-model measurements](results/team/talk/full-model.csv)
-- [MedGemma layer-zero reproduction](MEDGEMMA.md) · [Five-layer replay inputs and manifests](results/team/benchmark/README.md)
-
-The unit tests cover a hand-calculated example, cache eviction, inverse permutation, worker ownership and reporting. Every timed five-layer replay was checked against serial NumPy. We cross-checked that reference with Hugging Face Transformers at ten points. The held-out layer-zero and prefix experiments also used a Transformers reference. The synthetic smoke test and figure regeneration run from this public checkout. Fresh real-weight tests require gated model access. The exact archived five-layer rerun also needs the recorded traces and expert arrays, which are kept outside Git.
-
-**AI disclosure.** We used Codex for experiment design, code, tests, data analysis and presentation preparation. We challenged its assumptions, revised our benchmarks and checked results against independent references.
+**AI disclosure.** We used Codex for experiment design, code, tests, analysis and presentation preparation. We challenged its assumptions, revised the benchmarks and checked numerical results against independent references.

@@ -71,7 +71,7 @@ With one outer worker on real groups of 1–8 rows the ratio stayed near 1.00 at
 Run from the root with prepared MedGemma 2 weights and Matplotlib. Use two new directories and execute scripts in order. To regenerate plots from archived CSVs, run the last command without the directory argument.
 
 ```bash
-python -m unittest test_c
+python -m unittest tests.test_c
 PYTHONPATH=. python results/C/hardware.py runs/hw-repeat
 PYTHONPATH=. python results/C/compare.py runs/schedule-repeat
 cp runs/hw-repeat/*.csv runs/schedule-repeat/

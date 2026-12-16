@@ -54,7 +54,7 @@ The first two policies were close. Adaptive used the old NumPy calibration and w
 
 ## Repeat on Mac
 
-From the repository root after [preparing MedGemma](../../../MEDGEMMA.md), use Python 3.12 and Apple clang 21. Connect AC power, disable Low Power Mode and choose fresh output directories.
+From the repository root after [preparing MedGemma](../../../docs/MEDGEMMA.md), use Python 3.12 and Apple clang 21. Connect AC power, disable Low Power Mode and choose fresh output directories.
 
 ```bash
 python -m pip install numpy==2.5.4 numba==0.68.1 llvmlite==0.50.0 threadpoolctl==3.8.0 matplotlib==3.11.2

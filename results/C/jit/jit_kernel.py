@@ -1,8 +1,12 @@
 """Two CPU specializations of the same dot product."""
 
 import numpy as np
-from native import Kernel
 from numba import njit
+
+if __package__:
+    from ..neon.native import Kernel
+else:  # Standalone scripts in the original benchmark directory.
+    from native import Kernel
 
 
 @njit(inline="always")

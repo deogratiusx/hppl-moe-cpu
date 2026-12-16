@@ -1,4 +1,4 @@
-"""Offline checks for the grouping schedules. Run python -m unittest test_b."""
+"""Offline checks for the grouping schedules. Run python -m unittest tests.test_b."""
 
 import unittest
 from unittest.mock import patch
@@ -39,7 +39,7 @@ class GroupingTests(unittest.TestCase):
     def test_different_order_and_unnormalized_gates(self):
         x = tiny("mixed", 4, 1, "dev").x[:, :2]
         ids = np.array([[[2, 0, 1], [1, 2, 0]]], dtype=np.int32)
-        gates = np.array([[[.1, .6, .5], [.9, .2, .3]]], dtype=np.float32)
+        gates = np.array([[[0.1, 0.6, 0.5], [0.9, 0.2, 0.3]]], dtype=np.float32)
         case = freeze(Case(x, ids, gates))
         for solver in (b_group.solve, b_group.solve_sorted):
             self.check_output(case, solver, 3)
@@ -50,11 +50,13 @@ class GroupingTests(unittest.TestCase):
         gate_up = np.tile(np.diag([10, 1]).astype(np.float32), (3, 1, 1))
         down = np.array([[1, 0], [0, 1], [1, 1]], dtype=np.float32)[..., None]
         weights = as_bf16(gate_up), as_bf16(down)
-        case = freeze(Case(
-            np.array([[[1, 2], [1, -1]]], dtype=np.float32),
-            np.array([[[2, 0, 1], [1, 2, 0]]], dtype=np.int32),
-            np.array([[[.5, .25, .75], [.5, .25, .125]]], dtype=np.float32),
-        ))
+        case = freeze(
+            Case(
+                np.array([[[1, 2], [1, -1]]], dtype=np.float32),
+                np.array([[[2, 0, 1], [1, 2, 0]]], dtype=np.int32),
+                np.array([[[0.5, 0.25, 0.75], [0.5, 0.25, 0.125]]], dtype=np.float32),
+            )
+        )
         expected = np.array([[[15, 25], [-3.75, -7.5]]], dtype=np.float32)
         for solver in (b_group.solve, b_group.solve_sorted):
             store = Store(weights, 8)
@@ -116,8 +118,9 @@ class GroupingTests(unittest.TestCase):
         ids[1, 1, -1] = 0  # One repeat, R = 16/15.
         ids[2, 1] = ids[2, 0, ::-1]  # R = 2.
         case = freeze(Case(raw.x[:, :2], ids, raw.gates[:, :2]))
-        self.assertEqual([b_group.should_group(step, 1.10) for step in ids],
-                         [False, False, True])
+        self.assertEqual(
+            [b_group.should_group(step, 1.10) for step in ids], [False, False, True]
+        )
         self.check_output(case, b_group.solve_sorted, 16 + 15 + 8)
         with patch.object(b_group, "MIN_REUSE", 1.10):
             self.check_output(case, b_group.solve, 16 + 16 + 8)

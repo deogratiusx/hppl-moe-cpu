@@ -1,6 +1,26 @@
-# MedGemma 2 · Matched controls on Mac and Ryzen
+# MedGemma 2 · Five-layer CPU results
 
-We timed direct traversal, dictionary grouping and Savva’s method in the same rounds with identical inputs and weights. On both machines, grouping assignments by expert saved time. Moving from a dictionary to Savva’s implementation barely changed median latency.
+Our fastest implementation grouped tokens in a dictionary, assigned expert groups to two workers in round-robin order and converted BF16 weights inside the Numba multiplication loop. Each comparison below uses the same inputs and the same CPU. The first two rows measure the whole change to the expert branch. The last two isolate the cost of making a full FP32 copy.
+
+| Control → fused Numba with two workers | Phase | Apple M5 | Ryzen 5 5600U |
+|---|---|---:|---:|
+| Direct serial NumPy | Input processing | 6.99× | 17.10× |
+| Direct serial NumPy | Single-token steps | 5.85× | 10.42× |
+| Numba with full copy, two workers | Input processing | 2.71× | 5.70× |
+| Numba with full copy, two workers | Single-token steps | 4.33× | 7.56× |
+
+Run `python results/team/verify.py` from the repository root to recompute these values with the standard library. The [calculation](verify.py) uses the median of five rounds per method in each layer–prompt pair, divides the control time by the candidate time and takes the median of 20 paired ratios. [Raw M5](m5-raw.csv) · [Raw Ryzen](ryzen-raw.csv) · [All comparisons](comparisons.csv) · [Timing boundaries](METHOD.md)
+
+## Full-model baseline
+
+We used stock llama.cpp on the Ryzen with IQ2_M GGUF weights. The engine produced the input vectors, selected expert IDs and coefficients for the separate replay. We kept the engine unchanged, so the ratios above cannot be applied to these [full-model measurements](talk/full-model.csv).
+
+| Input length | Time to first visible text | Generation speed |
+|---:|---:|---:|
+| 501 tokens | 8.86 s | 12.54 tokens/s |
+| 4,096 tokens | 81.53 s | 9.94 tokens/s |
+
+Each value is the median of three runs. All prompts are synthetic. Clinical accuracy was outside the experiment.
 
 ## Savva · Three implementations
 
@@ -51,7 +71,7 @@ Both machines replayed the same 12 MedGemma layer-zero dev steps for eight disti
 
 Both machines completed all 2,575 measurements. We checked inputs, SHA-256 hashes of weights and scripts, and 2,575 matched counter pairs. Maximum absolute errors against serial NumPy were at most 7.16×10⁻⁶ on M5 and 1.67×10⁻⁶ on Ryzen. We checked AC power before each run and after each layer. Mac used Python 3.12.14 and Accelerate with one vecLib thread requested. Ryzen used Python 3.14.4 and single-thread OpenBLAS. Both used NumPy 2.5.4 and Numba 0.68.1. All ratios use local controls.
 
-[Comparison protocol](METHOD.md) · [Reproduction guide](benchmark/README.md) · [12-minute talk](../../TALK.md)
+[Comparison protocol](METHOD.md) · [Reproduction guide](benchmark/README.md) · [12-minute talk](../../docs/TALK.md)
 
 The shared benchmark replays routes and activations captured from four synthetic prompts during full MedGemma 2 26B-A4B-it IQ2_M inference. It times original BF16 expert matrices at layers 0, 7, 14, 22 and 29. Both machines use the same weights, gates and inputs. Prefill batches contain eight adjacent tokens from one text. Each prompt contributes three 16-token windows. Single-stream decode covers 24 consecutive steps. The additional four-stream run batches matching step numbers across prompts.
 
@@ -59,4 +79,4 @@ Each timing includes preparation, computation and assembly of the routed output.
 
 Code snapshots were A `9ad7d67`, B `db27820` and C `1a39ff9`. Codex prepared additional controls, the common run, data checks and plots.
 
-[Arithmetic and reproducibility checks](../../VERIFICATION.md) · [Independent Transformers checks at five layers](benchmark/transformers-check.csv).
+[Arithmetic and reproducibility checks](../../docs/VERIFICATION.md) · [Independent Transformers checks at five layers](benchmark/transformers-check.csv).

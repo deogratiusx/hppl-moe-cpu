@@ -1,5 +1,7 @@
 # C · CPU threads in the MedGemma 2 expert branch
 
+> Development study · layer-zero scheduling and kernel experiments. See the [five-layer MedGemma 2 results on M5 and Ryzen](../team/README.md) for the final comparison.
+
 **[Apple M5 and Google Colab Intel Xeon](x86/README.md)** · [Comparison](x86/comparison.png). With two workers, fused Numba sped up computation over NumPy by 3.19× and 3.46× respectively.
 
 **[AC-powered comparison of NumPy, Numba and C++](jit/README.md)** · [Figure](jit/scaling.png) · [Colab x86](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb). Use this series for the kernel discussion. Earlier studies follow.
@@ -45,12 +47,12 @@ Each expansion reads 11.34 MiB of BF16 and writes 22.69 MiB of FP32. For 133 gro
 
 ## Verification and reproduction
 
-[378 measurements](measurements.csv) used seven shuffled repeats after warm-up per variant. Maximum absolute error against Transformers was at most 3.36 × 10⁻⁷. [Tests](../../test_c.py) cover 360 tiny calls, three schedulers, buffer reuse, pair ownership, slot limits and error propagation. [Summary](summary.csv) · [Task profile](tasks.csv) · [Environment](environment.json). The environment records the base commit before implementation. Commit `5785f3c` contains the measured version. We set each configuration explicitly and selected defaults afterwards.
+[378 measurements](measurements.csv) used seven shuffled repeats after warm-up per variant. Maximum absolute error against Transformers was at most 3.36 × 10⁻⁷. [Tests](../../tests/test_c.py) cover 360 tiny calls, three schedulers, buffer reuse, pair ownership, slot limits and error propagation. [Summary](summary.csv) · [Task profile](tasks.csv) · [Environment](environment.json). The environment records the base commit before implementation. Commit `5785f3c` contains the measured version. We set each configuration explicitly and selected defaults afterwards.
 
-Run from the repository root on macOS or Linux after [preparing MedGemma](../../MEDGEMMA.md). Install Matplotlib for plots and choose a fresh directory.
+Run from the repository root on macOS or Linux after [preparing MedGemma](../../docs/MEDGEMMA.md). Install Matplotlib for plots and choose a fresh directory.
 
 ```bash
-python -m unittest test_c
+python -m unittest tests.test_c
 PYTHONPATH=. python results/C/measure.py --out runs/repeat-c
 python -m pip install matplotlib
 python results/C/analyze.py runs/repeat-c

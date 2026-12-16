@@ -1,12 +1,14 @@
-# First commit to the MedGemma 2 project
+# Original team workflow
+
+This guide records how the contributors worked on separate branches. For the integrated submission, stay on `main` and follow the [review instructions](../README.md). Paths below follow the integrated layout.
 
 We share [one repository](https://github.com/deogratiusx/hppl-moe-cpu) with one branch per contributor. Send Ivan your GitHub username or profile link in the team chat and accept the invitation for push access. Anyone can clone the project.
 
 | Contributor | Branch | Task | Files to commit |
 |---|---|---|---|
-| Nadezhda · A | [`study/cache`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/cache) | [Caching](tasks/A.md) | `a_cache.py`, `test_a.py`, `results/A/` |
-| Savva · B | [`study/group`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/group) | [Grouping](tasks/B.md) | `b_group.py`, `test_b.py`, `results/B/` |
-| Ivan · C | [`study/threads`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/threads) | [CPU threads](tasks/C.md) | `c_parallel.py`, `test_c.py`, `results/C/` |
+| Nadezhda · A | [`study/cache`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/cache) | [Caching](tasks/A.md) | `a_cache.py`, `tests/test_a.py`, `results/A/` |
+| Savva · B | [`study/group`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/group) | [Grouping](tasks/B.md) | `b_group.py`, `tests/test_b.py`, `results/B/` |
+| Ivan · C | [`study/threads`](https://github.com/deogratiusx/hppl-moe-cpu/tree/study/threads) | [CPU threads](tasks/C.md) | `c_parallel.py`, `tests/test_c.py`, `results/C/` |
 
 ## 1. Clone the project and switch branches
 
@@ -47,7 +49,7 @@ A successful test creates `runs/smoke/DONE`. Choose a new directory for the next
 
 Open your assignment from the table. If you use an agent, open the repository folder and give it this prompt.
 
-> Read AGENTS.md and PROTOCOL.md. Identify my role from the branch and open the task. Help me work through it starting with the tiny test. Explain the algorithm, tests and measurements so I can defend the work myself. Work only on my branch.
+> Read AGENTS.md and docs/PROTOCOL.md. Identify my role from the branch and open the task. Help me work through it starting with the tiny test. Explain the algorithm, tests and measurements so I can defend the work myself. Work only on my branch.
 
 ## 3. Commit and push to GitHub
 
@@ -66,7 +68,7 @@ git push -u origin HEAD
 
 `git commit` records staged changes locally and `git push` publishes them on your current branch. Verify the branch first. Press `q` to close a long diff. Keep tokens, model weights, `.venv/` and `cache/` private.
 
-For further changes, stage the relevant files, run `git commit -m "Describe the changes"` and push. For example, Nadezhda can stage tests and results with `git add test_a.py results/A/`.
+For further changes, stage the relevant files, run `git commit -m "Describe the changes"` and push. For example, Nadezhda can stage tests and results with `git add tests/test_a.py results/A/`.
 
 ## 4. Submit for review
 

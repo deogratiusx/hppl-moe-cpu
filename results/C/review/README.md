@@ -12,7 +12,7 @@ The [previous experiment](../diagnostics/README.md) timed the entire `solve` cal
 
 1. Eight scenarios times six positions give 48 decisions on overlapping texts. At B=1 half duplicates mixed and is excluded.
 2. Create the pool and output array before timing. Shuffle positions and execution order for each repeat. One warm-up and 11 pairs per step give 528 pairs or 1,056 measurements per run.
-3. Include Balanced grouping at fixed p, dispatch, computation, waiting and reduction. Compute the Adaptive decision outside the timer. Verify every output against Transformers using the [protocol](../../../PROTOCOL.md).
+3. Include Balanced grouping at fixed p, dispatch, computation, waiting and reduction. Compute the Adaptive decision outside the timer. Verify every output against Transformers using the [protocol](../../../docs/PROTOCOL.md).
 4. For each scenario and position compare two medians over 11 repeats. A win can be a fraction of a percent. Agreement rates describe these inputs. A second run checks repeatability on the same machine.
 
 | Metric | First run | Replication |
@@ -79,7 +79,7 @@ Profiled task time per group rose from 1.32 to 6.78 ms. The BF16 conversion micr
 
 ## Reproduction
 
-Run from the repository root with Matplotlib. The first command rebuilds tables and the plot directly from CSVs. Fresh measurements need [prepared MedGemma 2 data](../../../MEDGEMMA.md) and a new directory.
+Run from the repository root with Matplotlib. The first command rebuilds tables and the plot directly from CSVs. Fresh measurements need [prepared MedGemma 2 data](../../../docs/MEDGEMMA.md) and a new directory.
 
 ```bash
 python results/C/review/analyze_review.py

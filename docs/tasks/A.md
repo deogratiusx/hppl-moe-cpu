@@ -23,4 +23,4 @@ python report.py runs/a8
 
 Use a new directory for each slot count. Respect the supplied capacity and avoid extra expanded copies. Optionally estimate the minimum misses offline with Bélády’s algorithm. The live solver can use only current and past requests.
 
-Submit a PR using the [shared checklist](../AGENTS.md). Predict when the policy will win or lose against LRU and specify the cache size and workload.
+Submit a PR using the [shared checklist](../../AGENTS.md). Predict when the policy will win or lose against LRU and specify the cache size and workload.

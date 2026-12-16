@@ -6,21 +6,21 @@
 |---|---|---|
 | 0:00–0:25 | Ivan | 1. Introduce the research question and disclose AI use. |
 | 0:25–1:05 | Ivan | 2. Explain the pilot, data requirements and local CPU deployment. |
-| 1:05–1:55 | Ivan | 3–4. Compare [CPU and GPU](results/team/talk/processors.png). Trace one token through the [MoE layer](results/team/talk/expert-path.png) and show where timing starts and stops. |
+| 1:05–1:55 | Ivan | 3–4. Compare [CPU and GPU](../results/team/talk/processors.png). Trace one token through the [MoE layer](../results/team/talk/expert-path.png) and show where timing starts and stops. |
 | 1:55–2:20 | Ivan | 5. How do existing engines reduce work? Connect grouping, weight reuse and threading with the course. |
-| 2:20–2:45 | Ivan | 6. [Three parallel studies](results/team/talk/teamwork.png). Everyone chose a hypothesis and tested it locally. A shared interface let Ivan rerun all implementations on two machines. |
+| 2:20–2:45 | Ivan | 6. [Three parallel studies](../results/team/talk/teamwork.png). Everyone chose a hypothesis and tested it locally. A shared interface let Ivan rerun all implementations on two machines. |
 | 2:45–3:45 | Ivan | 7–8. Explain CPU selection and the purpose of full-model inference and expert replay. |
-| 3:45–4:15 | Ivan | 9. In the [M5 profile](results/team/talk/profile.csv) serial time includes unpack. Why are the same weights expanded repeatedly? |
-| 4:15–5:25 | Savva | 10–11. Follow [two tokens through E7](results/team/talk/group-example.png) and explain scatter. Compare [three methods](results/team/talk/grouping.png). Why are dictionary and sorting times similar? What if E7 returns on the next step? |
-| 5:25–6:35 | Nadezhda | 12–13. Which expert leaves the [two-slot cache](results/team/talk/eviction.png)? Compare different prompts and a shared prefix with [eight slots](results/team/patterns-summary.csv). Report the five-layer comparison against LRU separately. |
-| 6:35–7:40 | Ivan | 14–15. Compare [three schedulers](results/C/diagnostics/README.md) for [independent groups](results/team/talk/workers.png) and distinguish elapsed time from CPU time. Show how the [Numba loop](results/team/talk/fusion.png) consumes each weight immediately after conversion. |
-| 7:40–8:45 | Ivan | 16–17. Vary [worker count](results/team/talk/scaling.png) within each kernel, then use two workers to [compare both kernels](results/team/talk/speedups.png) at five depths. |
-| 8:45–9:30 | Team | 18. Savva works through the [example](test_verification.py), Nadezhda explains work counts and Ivan covers the Transformers comparison. |
+| 3:45–4:15 | Ivan | 9. In the [M5 profile](../results/team/talk/profile.csv) serial time includes unpack. Why are the same weights expanded repeatedly? |
+| 4:15–5:25 | Savva | 10–11. Follow [two tokens through E7](../results/team/talk/group-example.png) and explain scatter. Compare [three methods](../results/team/talk/grouping.png). Why are dictionary and sorting times similar? What if E7 returns on the next step? |
+| 5:25–6:35 | Nadezhda | 12–13. Which expert leaves the [two-slot cache](../results/team/talk/eviction.png)? Compare different prompts and a shared prefix with [eight slots](../results/team/patterns-summary.csv). Report the five-layer comparison against LRU separately. |
+| 6:35–7:40 | Ivan | 14–15. Compare [three schedulers](../results/C/diagnostics/README.md) for [independent groups](../results/team/talk/workers.png) and distinguish elapsed time from CPU time. Show how the [Numba loop](../results/team/talk/fusion.png) consumes each weight immediately after conversion. |
+| 7:40–8:45 | Ivan | 16–17. Vary [worker count](../results/team/talk/scaling.png) within each kernel, then use two workers to [compare both kernels](../results/team/talk/speedups.png) at five depths. |
+| 8:45–9:30 | Team | 18. Savva works through the [example](../tests/test_verification.py), Nadezhda explains work counts and Ivan covers the Transformers comparison. |
 | 9:30–10:05 | Ivan | 19. What does adding LRU to dictionary grouping achieve in each phase? |
-| 10:05–10:55 | Ivan | 20. [Compare five implementations](results/team/talk/impact.png) with the same direct loop on each machine. |
-| 10:55–11:40 | Ivan | 21. Report the expert speedup and [stock full-model timings](results/team/talk/full-model.csv). Allow 20 seconds for transitions. |
+| 10:05–10:55 | Ivan | 20. [Compare five implementations](../results/team/talk/impact.png) with the same direct loop on each machine. |
+| 10:55–11:40 | Ivan | 21. Report the expert speedup and [stock full-model timings](../results/team/talk/full-model.csv). Allow 20 seconds for transitions. |
 
-[Rebuild the figures](results/team/talk/README.md) · [Results and raw data](results/team/README.md) · [Verification](VERIFICATION.md)
+[Rebuild the figures](../results/team/talk/README.md) · [Results and raw data](../results/team/README.md) · [Verification](VERIFICATION.md)
 
 ## Sources for slide 5
 
@@ -48,11 +48,11 @@ Full inference includes other operations. llama.cpp uses a different weight form
 
 **AI disclosure.** “Codex helped design experiments, write code and tests, analyse data and prepare slides. We repeatedly challenged its assumptions, revised our benchmarks and checked results independently. AI generated the cover art.”
 
-**A · Nadezhda.** Weight retention policy, expansion counts and latency. Nadezhda should confirm her individual AI disclosure. Her report records the checks on her MacBook. [Report A](A/README.md)
+**A · Nadezhda.** Weight retention policy, expansion counts and latency. Her report records the checks on her MacBook and the scope of the archived evidence. [Report A](../results/A/README.md)
 
-**B · Savva.** Savva selected the grouping problem. His report credits Codex with implementation, tests, execution, plots and analysis. Explain the algorithm, numerical validation and closest control. [Report B](results/B/README.md)
+**B · Savva.** Savva selected the grouping problem. His report credits Codex with implementation, tests, execution, plots and analysis. Explain the algorithm, numerical validation and closest control. [Report B](../results/B/README.md)
 
-**C · Ivan.** CPU scheduling, memory diagnostics and measurement of two BF16 paths. Credit Codex for help with implementation, automated checks and analysis. [Report C](results/C/jit/README.md)
+**C · Ivan.** CPU scheduling, memory diagnostics and measurement of two BF16 paths. Credit Codex for help with implementation, automated checks and analysis. [Report C](../results/C/jit/README.md)
 
 | Criterion | Evidence |
 |---|---|

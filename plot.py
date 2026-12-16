@@ -14,6 +14,8 @@ COLORS = {
     "a_cache": "#a84d24",
     "b_group": "#7a459e",
     "c_parallel": "#ae3053",
+    "jit_copy": "#956413",
+    "jit_fused": "#1559a0",
 }
 
 
