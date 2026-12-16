@@ -2,12 +2,18 @@ import os
 import sys
 
 import numpy as np
-from native import Kernel, Packed
 
 import bench
 import c_parallel as c
 import controls
 import core
+
+if __package__:
+    from ..neon.native import Kernel, Packed
+    from .jit_kernel import JIT
+else:
+    from jit_kernel import JIT
+    from native import Kernel, Packed
 
 
 def check(kernel):
@@ -56,8 +62,6 @@ def check(kernel):
 
 
 if __name__ == "__main__":
-    from jit_kernel import JIT
-
     check(JIT())
     if len(sys.argv) > 1:
         check(Kernel(sys.argv[1]))

@@ -21,6 +21,7 @@ import statistics
 import subprocess
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +41,34 @@ CONTROLS = {
     "combined": controls.combined,
 }
 TEAM = ("a_cache", "b_group", "c_parallel")
+JIT_METHODS = ("jit_copy", "jit_fused")
+
+
+def prepare_methods(names, store):
+    """Bind each solver to its weight source before starting any timers."""
+    methods = {}
+    if set(names).intersection(JIT_METHODS):
+        try:
+            from results.C.jit.jit_kernel import JIT
+        except ModuleNotFoundError as exc:
+            if exc.name != "numba":
+                raise
+            raise SystemExit("Install Numba with: python -m pip install numba") from exc
+        from c_parallel import solve_with
+        from results.C.neon.native import Packed
+
+        # Both variants run the same worker. Only the weight representation changes.
+        jit = partial(solve_with, worker=JIT().worker)
+        packed = Packed(store.packed, store.capacity)
+
+    for name in names:
+        if name in JIT_METHODS:
+            methods[name] = (jit, packed if name == "jit_fused" else store)
+        elif name in CONTROLS:
+            methods[name] = (CONTROLS[name], store)
+        else:
+            methods[name] = (importlib.import_module(name).solve, store)
+    return methods
 
 
 def verify_files(mode):
@@ -115,7 +144,7 @@ def describe(args):
             "workers_requested": os.environ.get("MOE_WORKERS", "8"),
             "schedule": os.environ.get("MOE_SCHEDULE", "round_robin"),
         }
-        if "c_parallel" in args.methods
+        if any(name in args.methods for name in ("c_parallel", *JIT_METHODS))
         else None,
         "blas": [
             {k: v for k, v in item.items() if k != "filepath"}
@@ -127,17 +156,12 @@ def describe(args):
 
 
 def run(args):
-    methods = {
-        name: CONTROLS[name]
-        if name in CONTROLS
-        else importlib.import_module(name).solve
-        for name in args.methods
-    }
     if args.mode != "tiny":
         root, hashes = verify_files(args.mode)
         oracle = np.load(root / "oracle.npz", allow_pickle=False)["values"]
     packed = load_weights(args.mode)
     store = Store(packed, args.slots)
+    methods = prepare_methods(args.methods, store)
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=False)
     details = describe(args)
@@ -148,6 +172,12 @@ def run(args):
         details["model"] = {**hashes, "repo": repo, "revision": revision}
     details["slot_mib"] = store.size_bytes / args.slots / 2**20
     details["scripts"] = {f.name: sha(f) for f in ROOT.glob("*.py")}
+    if set(args.methods).intersection(JIT_METHODS):
+        import numba
+
+        details["numba"] = numba.__version__
+        for path in ("results/C/jit/jit_kernel.py", "results/C/neon/native.py"):
+            details["scripts"][path] = sha(ROOT / path)
     (folder / "environment.json").write_text(json.dumps(details, indent=2))
     fields = [
         "mode",
@@ -183,10 +213,11 @@ def run(args):
                 for rep in range(args.repeat + 1):
                     random.Random(305 + rep).shuffle(names)
                     for name in names:
+                        solve, weights = methods[name]
                         store.reset()
                         c = time.process_time_ns()
                         t = time.perf_counter_ns()
-                        answer = methods[name](case, store)
+                        answer = solve(case, weights)
                         seconds = (time.perf_counter_ns() - t) / 1e9
                         cpu_ms = (time.process_time_ns() - c) / 1e6
                         error = validate(answer, gold)
@@ -222,24 +253,82 @@ def run(args):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--out", required=True)
-    p.add_argument("--mode", choices=("tiny", "gemma", "medgemma"), default="tiny")
-    p.add_argument("--split", choices=("dev", "test"), default="dev")
+    p = argparse.ArgumentParser(
+        description="Time the routed expert branch and check every output.",
+        epilog="Include serial for speedup plots. Each method gets one discarded warm-up.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
     p.add_argument(
-        "--methods", nargs="+", choices=[*CONTROLS, *TEAM], default=list(CONTROLS)
+        "--out",
+        required=True,
+        default=argparse.SUPPRESS,
+        help="New directory for measurements",
+    )
+    p.add_argument(
+        "--workers",
+        type=int,
+        default=os.getenv("MOE_WORKERS", "8"),
+        help="Worker limit for c_parallel and Numba, capped by --slots",
+    )
+    p.add_argument(
+        "--mode",
+        choices=("tiny", "gemma", "medgemma"),
+        default="tiny",
+        help="Synthetic weights (tiny) or a prepared layer-zero replay",
+    )
+    p.add_argument(
+        "--split",
+        choices=("dev", "test"),
+        default="dev",
+        help="Development or held-out inputs",
+    )
+    p.add_argument(
+        "--methods",
+        nargs="+",
+        metavar="METHOD",
+        choices=[*CONTROLS, *TEAM, *JIT_METHODS],
+        default=list(CONTROLS),
+        help=(
+            "Controls: serial, lru, group, combined. Team: a_cache, b_group, c_parallel. "
+            "Numba: jit_copy expands to FP32, jit_fused converts on use."
+        ),
     )
     p.add_argument(
         "--workload",
         nargs="+",
         choices=["mixed", "half", "shared"],
         default=["mixed", "half", "shared"],
+        help="Distinct inputs, half with a shared prefix, or all sharing a prefix",
     )
-    p.add_argument("--batch", nargs="+", type=int, choices=[1, 4, 8], default=[1, 8])
-    p.add_argument("--steps", type=int, choices=range(1, 13), default=6)
-    p.add_argument("--slots", type=int, choices=[4, 8, 16, 32], default=8)
-    p.add_argument("--repeat", type=int, default=5)
+    p.add_argument(
+        "--batch",
+        nargs="+",
+        type=int,
+        choices=[1, 4, 8],
+        default=[1, 8],
+        help="Token vectors per step",
+    )
+    p.add_argument(
+        "--steps",
+        type=int,
+        choices=range(1, 13),
+        default=6,
+        help="Consecutive steps per call",
+    )
+    p.add_argument(
+        "--slots",
+        type=int,
+        choices=[4, 8, 16, 32],
+        default=8,
+        help="FP32 expert slots shared across workers",
+    )
+    p.add_argument("--repeat", type=int, default=5, help="Measured rounds per setting")
     args = p.parse_args()
+    if Path(args.out).exists():
+        p.error(f"{args.out} already exists. Choose a new --out directory.")
+    if args.workers < 1:
+        p.error("--workers must be positive")
+    os.environ["MOE_WORKERS"] = str(args.workers)
     if args.repeat < 1 or any(
         len(set(items)) != len(items)
         for items in (args.methods, args.batch, args.workload)

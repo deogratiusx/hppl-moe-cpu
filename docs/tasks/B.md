@@ -21,4 +21,4 @@ python bench.py --mode medgemma --methods serial group b_group --batch 1 4 8 --r
 python report.py runs/b1
 ```
 
-Submit a PR using the [shared checklist](../AGENTS.md). Predict when the new grouping plan pays off. Compute each row even if several rows have the same expert IDs.
+Submit a PR using the [shared checklist](../../AGENTS.md). Predict when the new grouping plan pays off. Compute each row even if several rows have the same expert IDs.

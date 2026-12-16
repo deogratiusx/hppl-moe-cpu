@@ -21,4 +21,4 @@ MOE_WORKERS=2 MOE_SCHEDULE=balanced python bench.py --mode medgemma --methods gr
 python report.py runs/c-balanced-2
 ```
 
-Submit a PR using the [shared checklist](../AGENTS.md). Predict the worker count where scaling flattens. Record task timings outside the final run and keep environment metadata with each dataset.
+Submit a PR using the [shared checklist](../../AGENTS.md). Predict the worker count where scaling flattens. Record task timings outside the final run and keep environment metadata with each dataset.

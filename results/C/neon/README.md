@@ -38,7 +38,7 @@ Median milliseconds for six steps with mixed B=8. Within each row S₈ = T₁ / 
 
 ## Reproduction
 
-From the root on macOS arm64 after [preparing weights](../../../MEDGEMMA.md), use Apple clang 21, Python 3.12, NumPy, threadpoolctl and Matplotlib. Choose a new output directory.
+From the root on macOS arm64 after [preparing weights](../../../docs/MEDGEMMA.md), use Apple clang 21, Python 3.12, NumPy, threadpoolctl and Matplotlib. Choose a new output directory.
 
 ```bash
 d=results/C/neon

@@ -1,5 +1,7 @@
 # B · Grouping experts on CPU
 
+> Development study · Gemma 4 and synthetic grouping experiments. See the [five-layer MedGemma 2 results on M5 and Ryzen](../team/README.md) for the final comparison.
+
 **Gemma 4 development control.** With eight different prompts, `b_group` sped up the layer-zero expert branch by 1.40× over `serial` in a nine-repeat check. With a shared prefix, the main three-repeat series yielded 2.92×. We saw no gain for one row or consistent advantage over dictionary grouping. These figures apply to the Gemma 4 branch only.
 
 [Gemma 4 results, limitations and commands](gemma/README.md) · [Figure](gemma/grouping.png) · [Summary](gemma/summary.csv) · [12-position dev check](gemma/audit.json)
@@ -74,7 +76,7 @@ python report.py runs/b-shape
 python results/B/plot_b.py runs/b-shape
 ```
 
-After [preparing MedGemma 2](../../MEDGEMMA.md) on an authorized machine, run the following commands. Use `gemma` for a separate control after `python weights.py`.
+After [preparing MedGemma 2](../../docs/MEDGEMMA.md) on an authorized machine, run the following commands. Use `gemma` for a separate control after `python weights.py`.
 
 ```bash
 python results/B/compare.py --mode medgemma --repeat 3 --out runs/b-med

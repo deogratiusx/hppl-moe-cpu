@@ -1,5 +1,7 @@
 # A — Adaptive Aging LFU
 
+> Development study · Gemma 4 cache experiments on Apple M4. See the [five-layer MedGemma 2 results on M5 and Ryzen](../team/README.md) for the final comparison.
+
 ## Hypothesis and implementation
 
 The goal is to reduce expert-weight expansions without changing arithmetic or the FP32 slot budget. Frequency may protect useful experts from one-off requests; recency is preferable when the previous working set fits in the cache. `a_cache.solve` visits step → row → expert position, calls `project` once per assignment and uses the original `reduce_slots`. It starts in Aging LFU and switches to LRU if the preceding step had at most `capacity` distinct expert IDs. Frequencies include nonresident requests and are halved (integer floor, zero entries removed) before steps 4, 8, … (zero-based). A full frequency-mode cache evicts the least frequent resident, oldest first on ties. Metadata is local to each solve; no future assignments are consulted and no extra matrix bank is allocated. Metadata O(E + slots), frequency eviction O(slots); LRU eviction O(1). The first step and a sudden workload transition are limitations of the heuristic.
@@ -8,7 +10,7 @@ The goal is to reduce expert-weight expansions without changing arithmetic or th
 
 Only `dev` was used for development and timing. Earlier tuning also used local simulations and a Linux trial. The Apple M4 CSVs in this checkout contain all inputs needed to rebuild the archived figures. The interval 4 was selected on Gemma dev for minimum pooled expansion count (B=8 scenarios contribute more requests); this is not independent validation. The timing sweep includes 16 configurations: serial, LRU, direct LRU, LFU and adaptive LFU with intervals 0/1/2/4/8, weighted LFU–LRU, 2Q-style and ARC-style implementations. Direct LRU avoids construction of the work dictionary in the original LRU; the arithmetic and request order are the same. Belady is an offline lower bound on misses, not a deployable method.
 
-The original experiment recorded 9 regular and 3 extended unittest tests on Nadya's MacBook, including numerical agreement, hand-worked sequences, arbitrary capacities, tie rules, reset/repeated solve and access order. The merged checkout includes six unit test methods in test_a.py. All 836 recorded Gemma timing rows passed benchmark validation (`DONE` in each run, maximum absolute error 2.145767e-6 in the sweeps; atol=rtol=2e-5 against Transformers reference). This is numerical validation of the expert branch, not clinical or full-model validation.
+The original experiment recorded 9 regular and 3 extended unittest tests on Nadya's MacBook, including numerical agreement, hand-worked sequences, arbitrary capacities, tie rules, reset/repeated solve and access order. The merged checkout includes six unit test methods in tests/test_a.py. All 836 recorded Gemma timing rows passed benchmark validation (`DONE` in each run, maximum absolute error 2.145767e-6 in the sweeps; atol=rtol=2e-5 against Transformers reference). This is numerical validation of the expert branch, not clinical or full-model validation.
 
 ## Open-model control: actual Gemma 4 weights on Apple M4
 
@@ -55,8 +57,8 @@ Run from the repository root.
 
 ```bash
 python -m pip install -r requirements.txt matplotlib
-python -m unittest -v test_a
-python A/plot_gemma.py --out runs/a-gemma-figures
+python -m unittest -v tests.test_a
+python results/A/plot_gemma.py --out runs/a-gemma-figures
 ```
 
 The plot command uses the archived Apple M4 measurements and creates summary tables and figures in the chosen directory. To measure the checked-in implementation on Gemma 4, prepare the weights with `python weights.py` and run the shared benchmark.

@@ -2,7 +2,7 @@
 
 **Which implementation computes the routed branch fastest under a fixed memory budget?** All three use [the 26B-A4B-it model](https://huggingface.co/google/medgemma-2-26B-A4B-it). The [4B variant](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) has a different architecture.
 
-Use `--mode medgemma` for the main comparison. The coordinator can benchmark all three implementations together. Contributors can develop `solve(case, store)` using `tiny` and public Gemma 4 data. See the [MedGemma 2 pilot](pilot/medgemma/summary.csv).
+Use `--mode medgemma` for the main comparison. The coordinator can benchmark all three implementations together. Contributors can develop `solve(case, store)` using `tiny` and public Gemma 4 data. See the [MedGemma 2 pilot](../results/pilot/medgemma/summary.csv).
 
 ## Initial routing check
 
@@ -38,16 +38,16 @@ Skip login if already authenticated. `--check` verifies access, configuration an
 
 ## What the loader verifies
 
-The [loader](prepare_medgemma.py) reads the tensor index at a [pinned revision](https://huggingface.co/google/medgemma-2-26B-A4B-it/tree/7b3cfd24a9016d61812993108993b225c840f38e). It checks BF16 dtype, dimensions, K=8 and HTTP response ranges, then reads selected embeddings, attention, normalization, router and layer-zero expert matrices. It recomputes routes, coefficients and an independent Transformers reference on CPU. Access failures stop the run.
+The [loader](../prepare_medgemma.py) reads the tensor index at a [pinned revision](https://huggingface.co/google/medgemma-2-26B-A4B-it/tree/7b3cfd24a9016d61812993108993b225c840f38e). It checks BF16 dtype, dimensions, K=8 and HTTP response ranges, then reads selected embeddings, attention, normalization, router and layer-zero expert matrices. It recomputes routes, coefficients and an independent Transformers reference on CPU. Access failures stop the run.
 
 Files stay in `cache/medgemma/<revision>/`, including `trace.npz`, `oracle.npz` and SHA-256 hashes. Checksums detect subsequent changes. Keep weights and derived arrays local. Once prepared, benchmarks run offline. `python prepare_medgemma.py --public-check` separately downloads public Gemma data and verifies published hashes of weights, routes and reference outputs.
 
-## Final comparison
+## Held-out layer-zero comparison
 
-Run the [final protocol](PROTOCOL.md) on MedGemma 2 after merging the three modules. For an additional control on the same CPU, run `python weights.py` and repeat with `--mode gemma` and a fresh output directory such as `runs/final-gemma`.
+The [layer-zero protocol](PROTOCOL.md) uses two round-robin workers. Leave `MOE_SCHEDULE` unset for this run. For an additional control on the same CPU, run `python weights.py` and repeat with `--mode gemma` and a fresh output directory such as `runs/final-gemma`.
 
 ```bash
-python bench.py --mode medgemma --split test --steps 12 --repeat 7 --batch 1 4 8 --slots 8 --methods serial lru group combined a_cache b_group c_parallel --out runs/final-medgemma
+python bench.py --workers 2 --mode medgemma --split test --steps 12 --repeat 7 --batch 1 4 8 --slots 8 --methods serial lru group combined a_cache b_group c_parallel --out runs/final-medgemma
 python report.py runs/final-medgemma
 python plot.py runs/final-medgemma
 ```
