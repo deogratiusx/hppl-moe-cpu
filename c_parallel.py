@@ -1,4 +1,4 @@
-"""Layer-zero expert scheduling. One logical task owns a slot for a whole step."""
+"""Assign independent expert groups to CPU workers with private FP32 slots."""
 
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +14,7 @@ ROW_MS = 0.067762
 
 
 def partition(ids, workers, schedule):
+    """Create one job per expert, carrying every token position it must fill."""
     groups = {}
     for i, k in np.ndindex(ids.shape):
         groups.setdefault(int(ids[i, k]), []).append((i, k))
@@ -89,6 +90,7 @@ def solve_with(case, store, worker):
             if len(batches) == 1:
                 worker(0, batches[0], store, x, partial)
             else:
+                # Submit every batch before waiting, so the workers can overlap.
                 futures = [
                     pool.submit(worker, j, jobs, store, x, partial)
                     for j, jobs in enumerate(batches)

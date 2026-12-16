@@ -134,5 +134,6 @@ def project(x, weights):
 
 
 def reduce_slots(partial, gates):
+    # partial[row, k] must still match gates[row, k] after regrouping.
     """Reduce top-k in router order, including per-expert scale already in gates."""
     return np.sum(partial * gates[:, :, None], axis=1, dtype=np.float32)

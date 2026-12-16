@@ -1,4 +1,4 @@
-"""Causal, step-adaptive aging LFU with LRU when the last working set fits."""
+"""Cache expanded FP32 weights using recency or an aging frequency count."""
 from collections import OrderedDict
 
 import numpy as np
@@ -23,6 +23,7 @@ class CachePolicy:
         self.use_lru = False
 
     def begin_step(self, t):
+        # seen still contains the unique requests from the step just completed.
         if t:
             self.use_lru = self.adaptive and len(self.seen) <= self.capacity
             if self.aging_steps and t % self.aging_steps == 0:
@@ -49,6 +50,7 @@ class CachePolicy:
 
 
 def solve(case, store):
+    # Keep the cache across steps in one case. A new case starts empty.
     policy = CachePolicy(store.capacity)
     output = np.empty_like(case.x)
     for t, (x, ids, gates) in enumerate(case):

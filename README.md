@@ -1,12 +1,12 @@
-# High Performance Python Lab · MedGemma 2 on CPU
+# MedGemma 2 on CPU
 
-**Сколько раз CPU должен подготовить веса одного эксперта?** Исследуем экспертную ветвь MedGemma 2 26B‑A4B‑it. Три решения меняют политику хранения распакованных весов, порядок работы с токенами и исполнение вычислений на CPU.
+High Performance Python Lab final project · Skoltech
 
-[Результаты Mac и Ryzen](results/team/README.md) · [Как проверили код](VERIFICATION.md) · [Доклад на 12 минут](TALK.md) · [Полный протокол](PROTOCOL.md)
+We studied how grouping tokens, caching converted weights and changing the matrix multiplication loop affect CPU inference in Google’s MedGemma 2 26B-A4B-it. The application is local clinical documentation. Our benchmark uses synthetic prompts and measures computational performance.
 
-## Быстрая проверка без скачивания весов
+## Run the project
 
-Из корня репозитория запустите команды в окружении Python с пакетами из `requirements.txt`.
+Use Python 3.11 or 3.12. Run these commands from the repository root in a virtual environment. The synthetic examples need only a CPU and the packages in `requirements.txt`.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -16,90 +16,55 @@ python report.py runs/quick-check
 python plot.py runs/quick-check
 ```
 
-[Пересчитать графики Mac и Ryzen из сохранённых данных](results/team/benchmark/README.md) можно без скачивания модели. Для независимого теста на реальных весах подготовьте [кэш MedGemma 2](MEDGEMMA.md) и выполните [команду отложенного теста](PROTOCOL.md#финал-на-medgemma-2-на-одной-машине).
+Look for `DONE`, `summary.csv` and `speedup.svg` in the output directory. Choose a new output directory for each run. Bash and PowerShell can both run the commands above. Benchmark times depend on the machine.
 
-| Где читать код | Роль |
-|---|---|
-| [core.py](core.py), [controls.py](controls.py) | Входы, расширение BF16, взвешенная сумма и четыре контроля |
-| [a_cache.py](a_cache.py) | Надя, адаптивное вытеснение распакованных весов |
-| [b_group.py](b_group.py) | Савва, план группировки и возврат результата на исходные позиции |
-| [c_parallel.py](c_parallel.py), [jit_kernel.py](results/C/jit/jit_kernel.py) | Иван, распределение между работниками и два ядра Numba |
-| [bench.py](bench.py), [VERIFICATION.md](VERIFICATION.md) | Тайминг, эталоны и инварианты |
-
-## На пальцах
-
-Восемь коротких запросов проходят через один слой языковой модели. Для каждого токена обученный маршрутизатор выбрал 8 экспертов из 128. Итого 64 назначения за шаг. Если один эксперт нужен сразу трём запросам, можно три раза подготовить его матрицы, оставить их в памяти или собрать три вектора и умножить их на матрицы вместе. А если запустить несколько таких вычислений одновременно, ядра CPU могут начать конкурировать за память.
-
-Мы меняем **порядок работы и использование памяти**. Все назначения, коэффициенты и матрицы зафиксированы. Каждый результат сверяем с эталоном. Практическая мотивация — локальная обработка документов на сервере без GPU. Исследуем стоимость одной операции, выводы о скорости диалога и медицинском качестве из неё делать нельзя.
-
-## Три направления работы
-
-| Кто | Что реализовать в Python | Главный вопрос | Файл |
-|---|---|---|---|
-| [A · Надя](tasks/A.md) · `study/cache` | Политика сохранения востребованных экспертов | Когда выгодно держать в RAM уже распакованные веса? | `a_cache.py` |
-| [B · Савва](tasks/B.md) · `study/group` | Построение групп, сбор строк и восстановление порядка | При какой повторяемости окупается совместное умножение? | `b_group.py` |
-| [C · Иван](tasks/C.md) · `study/threads` | Распределение независимых групп между потоками | Что мешает ускорению при добавлении ядер? | `c_parallel.py` |
-
-Все три функции решают **одну и ту же задачу от входа до выхода**. A начинает с последовательного обхода, B и C могут сразу пользоваться готовым примером группировки. Никто не ждёт чужую ветку. В конце запускаем все варианты одной командой и проверяем, где каждый выигрывает или проигрывает сильнейшему из четырёх контролей. Складывать коэффициенты ускорения нельзя.
-
-## Пилот MedGemma 2 на Apple M5
-
-На восьми разных текстах группировка сократила число распаковок весов с 384 до 133 и ускорила экспертную ветвь **в 2,07 раза**. При одном запросе та же оптимизация практически ничего не дала (51,2 против 50,9 мс). Это и есть вопрос для исследования — когда окупается совместная обработка?
-
-В таблице указаны медианы времени в миллисекундах за шесть шагов для восьми последовательностей. На каждый вариант пришлось три повтора после прогрева. Бюджет — восемь слотов FP32 (181,5 МиБ). Это четыре исходные реализации на `dev`. Окончательное сравнение приведено в [результатах команды](results/team/README.md).
-
-| Начало запросов | По одному | LRU | Группировка | Группировка + LRU |
-|---|---:|---:|---:|---:|
-| Разные тексты | 417,4 | 340,9 | 201,6 | 203,8 |
-| Половина с общей инструкцией | 410,0 | 313,8 | 150,9 | 145,7 |
-| Одинаковая инструкция | 611,2 | 207,3 | 119,5 | 95,3 |
-
-У общей инструкции совпадают все первые шесть токенов. Это крайний случай с большим разбросом времени. Все 72 замера прошли проверку относительно Transformers. Максимальное абсолютное отклонение составило 5,07 × 10⁻⁷.
-
-![Ускорение экспертной ветви MedGemma 2](pilot/medgemma/speedup.svg)
-
-[Измерения MedGemma 2](pilot/medgemma/measurements.csv) · [Сводка](pilot/medgemma/summary.csv) · [Среда и версия модели](pilot/medgemma/environment.json)
-
-## Запуск
-
-В [Colab](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/main/colab.ipynb) выберите CPU. По умолчанию выбран `MODEL = "medgemma"`. Понадобятся [доступ к весам и секрет HF_TOKEN](MEDGEMMA.md). Для открытой отладки выберите `MODEL = "gemma"`. До объединения веток оставьте `FINAL = False`.
-
-Локально начните с проверки интерфейса без загрузки весов. Команды для Linux и macOS из корня клона приведены ниже.
+To check the two Numba kernels and regenerate the figures from archived measurements, install the optional dependencies below. The check uses synthetic weights. Run it from the repository root.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python bench.py --mode tiny --repeat 2 --out runs/smoke
+python -m pip install numba matplotlib
+PYTHONPATH=.:results/C/jit:results/C/neon python results/C/jit/check.py
+python results/team/talk/figures.py
 ```
 
-### Основной эксперимент на MedGemma 2
+In PowerShell, set `$env:PYTHONPATH = '.;results/C/jit;results/C/neon'` before running `python results/C/jit/check.py`.
 
-После [настройки доступа](MEDGEMMA.md) выполните следующие команды. Веса, маршруты и эталон MedGemma 2 останутся в локальном `cache/`. Для повторного замера выберите новое имя каталога.
+## What we measured
 
-```bash
-python -m pip install -r requirements-medgemma.txt
-python prepare_medgemma.py
-python bench.py --mode medgemma --split dev --steps 6 --repeat 3 --out runs/dev-medgemma
-python report.py runs/dev-medgemma
-python plot.py runs/dev-medgemma
-```
+The full model ran on a Ryzen 5 5600U with stock llama.cpp and IQ2_M GGUF weights. With four synthetic prompts, we captured token vectors, selected expert IDs and routing coefficients. The replay evaluates the routed branch independently at layers 0, 7, 14, 22 and 29 with Google’s original BF16 expert weights. Both CPUs received identical replay inputs.
 
-### Открытая отладка на Gemma 4
+Every token has eight expert assignments in a layer. Several tokens may need the same expert, and a selected expert may reappear at the next step. Each implementation returns the same weighted sum of expert outputs. We changed how weights are reused and how that sum is computed.
 
-Без доступа к медицинским весам можно реализовать и протестировать свой модуль на [Gemma 4](https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52). Интерфейс `solve(case, store)` одинаков для двух моделей. [Пилот Gemma 4](pilot/summary.csv) хранится отдельно. При сравнении используйте ускорения относительно контролей каждой модели в одной сессии.
+| Contributor | Question | Implementation |
+|---|---|---|
+| Nadezhda Kulakova | Which converted weights should stay in RAM between steps? | [Adaptive eviction](a_cache.py) |
+| Savva Shitsle | When can several tokens share one weight conversion? | [Grouping and restoration of router order](b_group.py) |
+| Ivan Kutelev | How should workers share groups, and can we avoid building a full FP32 copy? | [Thread scheduling](c_parallel.py) and [Numba](results/C/jit/jit_kernel.py) |
 
-```bash
-python weights.py
-python bench.py --mode gemma --steps 6 --repeat 3 --out runs/dev-gemma
-python report.py runs/dev-gemma
-python plot.py runs/dev-gemma
-```
+Savva’s [Gemma 4 experiments](results/B/gemma/README.md) include a nine-repeat confirmation on eight distinct inputs. They are a separate layer-zero comparison. The table below uses the integrated MedGemma 2 replay.
 
-## Границы эксперимента
+## Results
 
-[MedGemma 2 26B-A4B-it](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) использует архитектуру Gemma 4. В [предварительном сравнении](MEDGEMMA.md) в 47 из 192 позиций различался один из восьми выбранных экспертов. Поэтому для выводов о MedGemma 2 используем её собственные маршруты, матрицы и эталон.
+The fastest tested configuration used dictionary grouping, two round-robin workers and Numba. Its multiplication loop widens one BF16 weight at the point of use, avoiding a full FP32 copy. Each value below is the median of 20 paired speedups across four prompts and five layers. Each pair uses median times from five measured rounds after warm-up.
 
-Вымышленные русскоязычные фразы задают нагрузку. Время attention, маршрутизатора, общей плотной ветви, остальных слоёв и генерации в измерение не входит. По нему нельзя судить о скорости диалога или клиническом качестве. [Подробности воспроизведения](PROTOCOL.md).
+| Comparison | Workload | Apple M5 | Ryzen 5 5600U |
+|---|---|---:|---:|
+| Grouped, fused Numba vs. direct serial NumPy | Input processing | 6.99× | 17.10× |
+| Grouped, fused Numba vs. direct serial NumPy | Single-token steps | 5.85× | 10.42× |
+| Fused Numba vs. full-copy Numba, both with two workers | Input processing | 2.71× | 5.70× |
+| Fused Numba vs. full-copy Numba, both with two workers | Single-token steps | 4.33× | 7.56× |
+| Stable grouping vs. direct serial NumPy | Input processing | 1.71× | 1.66× |
+| Adaptive eviction vs. direct LRU | Input processing | 1.09× | 1.11× |
 
-**Использование ИИ.** Codex помог сформулировать задачу, написал стартовый код, подготовил входы, проверки, пилот и документацию. Каждый участник отдельно фиксирует свой вклад и помощь ИИ в своей ветке.
+Stable grouping performed similarly to dictionary grouping. Adding LRU to the dictionary increased input-processing time by about 5% and improved single-token steps by 1.12× on M5 and 1.22× on Ryzen. The fused loop has no complete FP32 copy for that cache to retain.
+
+The stock full-model test processed a 501-token input in 8.86 seconds to first visible text and generated 12.54 tokens/s. At 4,096 input tokens the respective medians were 81.53 seconds and 9.94 tokens/s. These are separate baseline measurements. The Python changes were evaluated at the expert-branch level. A full-engine speedup and clinical quality remain unmeasured.
+
+## Verify the evidence
+
+- [Raw measurements, paired results and controls](results/team/README.md) · [Benchmark method](results/team/METHOD.md) · [Pairwise CSV](results/team/comparisons.csv)
+- [Correctness checks](VERIFICATION.md) · [Figure generation](results/team/talk/README.md) · [Full-model measurements](results/team/talk/full-model.csv)
+- [MedGemma layer-zero reproduction](MEDGEMMA.md) · [Five-layer replay inputs and manifests](results/team/benchmark/README.md)
+
+The unit tests cover a hand-calculated example, cache eviction, inverse permutation, worker ownership and reporting. Every timed five-layer replay was checked against serial NumPy. We cross-checked that reference with Hugging Face Transformers at ten points. The held-out layer-zero and prefix experiments also used a Transformers reference. The synthetic smoke test and figure regeneration run from this public checkout. Fresh real-weight tests require gated model access. The exact archived five-layer rerun also needs the recorded traces and expert arrays, which are kept outside Git.
+
+**AI disclosure.** We used Codex for experiment design, code, tests, data analysis and presentation preparation. We challenged its assumptions, revised our benchmarks and checked results against independent references.

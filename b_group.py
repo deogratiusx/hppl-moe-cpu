@@ -1,4 +1,4 @@
-"""Role B. Reorder work within one step. No weights survive across steps."""
+"""Group expert assignments for one step and restore the original router order."""
 
 import numpy as np
 
@@ -14,6 +14,7 @@ def make_plan(ids):
     experts = flat[order]
     ends = (np.flatnonzero(experts[1:] != experts[:-1]) + 1).tolist()
     ends.append(order.size)
+    # Recover the token row and its original top-k position before scattering.
     rows, positions = divmod(order, ids.shape[1])
     return experts, rows, positions, ends
 
@@ -22,6 +23,7 @@ def should_group(ids, min_reuse):
     """Reuse is estimated on this step only. Router top-k is distinct per row."""
     if ids.shape[0] == 1:
         return False
+    # Direct execution expands once per assignment. Grouping expands once per ID.
     unique = np.count_nonzero(np.bincount(ids.ravel()))
     return ids.size >= min_reuse * unique
 

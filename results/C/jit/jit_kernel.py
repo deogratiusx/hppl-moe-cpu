@@ -7,6 +7,7 @@ from numba import njit
 
 @njit(inline="always")
 def widen(v):
+    # BF16 stores the upper 16 bits of FP32. Reinterpret the bits after shifting.
     bits = np.uint32(np.uint32(v) << 16)
     return bits.view(np.float32)
 
@@ -20,6 +21,7 @@ def product(x, w):
         for b in range(x.shape[0]):
             total = np.float32(0)
             for j in range(w.shape[1]):
+                # Widen on use for packed weights. FP32 weights are already expanded.
                 value = widen(w[i, j]) if packed else np.float32(w[i, j])
                 total += value * x[b, j]
             out[b, i] = total
