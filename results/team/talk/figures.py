@@ -52,6 +52,38 @@ def link(ax, *points, color=INK):
     )
 
 
+def teamwork():
+    """Each implementation could be written independently and tested with the same inputs."""
+    fig, ax = canvas(1160, 360)
+    text(ax, 119, 21, "Shared Python interface", 14, INK, True)
+    text(ax, 553, 21, "Independent experiments on our own machines", 14, INK, True)
+    text(ax, 1019, 21, "Common benchmark", 14, INK, True)
+    box(ax, 4, 153, 231, 92, "solve(case, store)", LIGHT, INK, 15)
+    for y, name, question in [
+        (91, "Savva", "Can several tokens share one conversion?"),
+        (199, "Nadezhda", "Which experts should stay in memory?"),
+        (307, "Ivan", "When do extra threads stop helping?"),
+    ]:
+        link(ax, (235, 199), (265, 199), (265, y), (297, y))
+        box(ax, 298, y - 43, 513, 86, fc=FOCUS, ec=BLUE)
+        text(ax, 554, y - 17, name, 15, BLUE, True)
+        text(ax, 554, y + 15, question, 15)
+        ax.plot([811, 844, 844], [y, y, 199], color=INK, lw=1.45)
+    link(ax, (844, 199), (878, 199))
+    box(
+        ax,
+        879,
+        134,
+        276,
+        130,
+        "Ivan ran all three\nmethods on both CPUs\nwith identical inputs.",
+        LIGHT,
+        INK,
+        14,
+    )
+    save(fig, "teamwork")
+
+
 def processors():
     fig, ax = canvas(1120, 350)
     for x, label in [(9, "CPU"), (612, "GPU")]:
@@ -219,6 +251,7 @@ def workers():
 
 if __name__ == "__main__":
     processors()
+    teamwork()
     moe()
     grouping_plan()
     eviction()
