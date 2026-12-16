@@ -2,6 +2,7 @@
 
 from itertools import pairwise
 
+from impact import impact
 from matplotlib.patches import FancyArrowPatch, Rectangle
 from plots import BLUE, INK, RED, depth_plot, grouping, plt, save, scaling, time_to_text
 
@@ -55,10 +56,20 @@ def link(ax, *points, color=INK):
 def teamwork():
     """Each implementation could be written independently and tested with the same inputs."""
     fig, ax = canvas(1160, 360)
-    text(ax, 119, 21, "Shared Python interface", 14, INK, True)
+    text(ax, 119, 21, "Common inputs", 14, INK, True)
     text(ax, 553, 21, "Independent experiments on our own machines", 14, INK, True)
     text(ax, 1019, 21, "Common benchmark", 14, INK, True)
-    box(ax, 4, 153, 231, 92, "solve(case, store)", LIGHT, INK, 15)
+    box(
+        ax,
+        4,
+        153,
+        231,
+        92,
+        "Token vectors,\nexpert IDs and\ncoefficients",
+        LIGHT,
+        INK,
+        15,
+    )
     for y, name, question in [
         (91, "Savva", "Can several tokens share one conversion?"),
         (199, "Nadezhda", "Which experts should stay in memory?"),
@@ -85,24 +96,28 @@ def teamwork():
 
 
 def processors():
-    fig, ax = canvas(1120, 350)
-    for x, label in [(9, "CPU"), (612, "GPU")]:
-        text(ax, x + 248, 24, label, 18, INK, True)
-        box(ax, x, 56, 495, 197, fc=WHITE)
-        box(ax, x, 294, 495, 48, "Main memory" if x == 9 else "Device memory", LIGHT)
-        link(ax, (x + 247, 294), (x + 247, 254))
-    for j in range(4):
-        x = 22 + 119 * j
-        box(ax, x, 70, 111, 71, "Core", FOCUS, BLUE)
-        box(ax, x, 149, 111, 32, "Cache", LIGHT, INK, 12)
-    box(ax, 22, 194, 468, 45, "Shared cache", WARM, RED)
-    for k in range(4):
-        x = 625 + 119 * k
-        for row in range(4):
-            for col in range(4):
-                box(ax, x + col * 28, 70 + row * 27, 22, 21, fc=FOCUS, ec=BLUE)
-        box(ax, x, 183, 106, 23, "Cache", WARM, RED, 11)
-    text(ax, 859, 229, "Parallel arithmetic units", 14, BLUE, True)
+    """Conceptual execution resources, not counts for a specific chip."""
+    fig, ax = canvas(1140, 378)
+    for x, label, mem in [(4, "CPU", "Main memory"), (595, "GPU", "Device memory")]:
+        text(ax, x + 270, 20, label, 18, INK, True)
+        box(ax, x, 45, 540, 226, fc=WHITE)
+        box(ax, x, 323, 540, 49, mem)
+        link(ax, (x + 270, 323), (x + 270, 272))
+    for j in range(2):
+        x = 14 + j * 265
+        box(ax, x, 55, 255, 40, f"Core {j + 1} control", LIGHT, INK, 13)
+        box(ax, x, 101, 80, 56, "ALU", FOCUS, BLUE, 13)
+        box(ax, x + 86, 101, 169, 56, "Vector unit", FOCUS, BLUE, 13)
+        box(ax, x, 163, 255, 42, "Private cache", WARM, RED, 13)
+    box(ax, 14, 212, 520, 48, "Shared cache", WARM, RED)
+    for j in range(2):
+        x = 605 + j * 265
+        box(ax, x, 55, 255, 40, "Thread scheduler", LIGHT, INK, 13)
+        for k in range(8):
+            for row in range(2):
+                box(ax, x + k * 32, 101 + row * 28, 29, 25, fc=FOCUS, ec=BLUE)
+        text(ax, x + 127, 181, "Arithmetic lanes", 14, BLUE, True)
+        box(ax, x, 212, 255, 48, "Local cache", WARM, RED, 13)
     save(fig, "processors")
 
 
@@ -261,3 +276,4 @@ if __name__ == "__main__":
     grouping()
     scaling()
     depth_plot()
+    impact()
