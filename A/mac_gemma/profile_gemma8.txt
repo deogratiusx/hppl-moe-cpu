@@ -1,0 +1,167 @@
+gemma mixed lru slots=8 repeat=3
+         102834 function calls in 1.897 seconds
+
+   Ordered by: cumulative time
+   List reduced from 45 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        3    0.000    0.000    1.897    0.632 controls.py:46(lru)
+        3    0.008    0.003    1.897    0.632 controls.py:8(run)
+     1416    0.960    0.001    0.966    0.001 core.py:105(unpack)
+     2304    0.902    0.000    0.918    0.000 core.py:119(project)
+     2304    0.002    0.000    0.016    0.000 _shape_base_impl.py:798(split)
+     2304    0.006    0.000    0.013    0.000 _shape_base_impl.py:737(array_split)
+     6912    0.001    0.000    0.004    0.000 fromnumeric.py:552(swapaxes)
+     2832    0.002    0.000    0.003    0.000 memmap.py:359(__getitem__)
+     6912    0.001    0.000    0.003    0.000 fromnumeric.py:48(_wrapfunc)
+       36    0.001    0.000    0.002    0.000 core.py:136(reduce_slots)
+     2304    0.001    0.000    0.002    0.000 core.py:115(view)
+     2832    0.001    0.000    0.002    0.000 memmap.py:312(__array_finalize__)
+     2304    0.002    0.000    0.002    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+     8388    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+     2304    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:2304(sum)
+     2832    0.001    0.000    0.001    0.000 {method 'view' of 'numpy.ndarray' objects}
+     6912    0.001    0.000    0.001    0.000 {method 'swapaxes' of 'numpy.ndarray' objects}
+
+
+
+gemma mixed lru_direct slots=8 repeat=3
+         95883 function calls in 1.878 seconds
+
+   Ordered by: cumulative time
+   List reduced from 43 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        3    0.007    0.002    1.878    0.626 a_cache.py:66(solve_lru)
+     1416    0.952    0.001    0.958    0.001 core.py:105(unpack)
+     2304    0.894    0.000    0.910    0.000 core.py:119(project)
+     2304    0.002    0.000    0.015    0.000 _shape_base_impl.py:798(split)
+     2304    0.006    0.000    0.013    0.000 _shape_base_impl.py:737(array_split)
+     6912    0.001    0.000    0.004    0.000 fromnumeric.py:552(swapaxes)
+     2832    0.002    0.000    0.003    0.000 memmap.py:359(__getitem__)
+     6912    0.001    0.000    0.002    0.000 fromnumeric.py:48(_wrapfunc)
+       36    0.001    0.000    0.002    0.000 core.py:136(reduce_slots)
+     2304    0.001    0.000    0.002    0.000 core.py:115(view)
+     2832    0.001    0.000    0.002    0.000 memmap.py:312(__array_finalize__)
+     2304    0.002    0.000    0.002    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+     2304    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:2304(sum)
+     2832    0.001    0.000    0.001    0.000 {method 'view' of 'numpy.ndarray' objects}
+     6084    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:66(_wrapreduction)
+     6912    0.001    0.000    0.001    0.000 {method 'swapaxes' of 'numpy.ndarray' objects}
+
+
+
+gemma mixed a_cache slots=8 repeat=3
+         115959 function calls in 1.601 seconds
+
+   Ordered by: cumulative time
+   List reduced from 50 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        3    0.006    0.002    1.601    0.534 a_cache.py:51(solve)
+     2304    0.896    0.000    0.911    0.000 core.py:119(project)
+     1050    0.671    0.001    0.675    0.001 core.py:105(unpack)
+     2304    0.002    0.000    0.015    0.000 _shape_base_impl.py:798(split)
+     2304    0.005    0.000    0.013    0.000 _shape_base_impl.py:737(array_split)
+     2304    0.002    0.000    0.005    0.000 a_cache.py:32(access)
+     6912    0.001    0.000    0.004    0.000 fromnumeric.py:552(swapaxes)
+     2100    0.001    0.000    0.003    0.000 memmap.py:359(__getitem__)
+     6912    0.001    0.000    0.003    0.000 fromnumeric.py:48(_wrapfunc)
+     1062    0.001    0.000    0.002    0.000 {built-in method builtins.min}
+       36    0.001    0.000    0.002    0.000 core.py:136(reduce_slots)
+     2304    0.001    0.000    0.002    0.000 core.py:115(view)
+     2304    0.001    0.000    0.001    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+     2100    0.001    0.000    0.001    0.000 memmap.py:312(__array_finalize__)
+     8208    0.001    0.000    0.001    0.000 a_cache.py:45(<lambda>)
+     2304    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:2304(sum)
+     5751    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+
+
+
+gemma shared lru slots=8 repeat=3
+         88542 function calls in 1.064 seconds
+
+   Ordered by: cumulative time
+   List reduced from 45 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        3    0.000    0.000    1.064    0.355 controls.py:46(lru)
+        3    0.007    0.002    1.064    0.355 controls.py:8(run)
+     2304    0.885    0.000    0.899    0.000 core.py:119(project)
+      225    0.152    0.001    0.153    0.001 core.py:105(unpack)
+     2304    0.002    0.000    0.014    0.000 _shape_base_impl.py:798(split)
+     2304    0.005    0.000    0.012    0.000 _shape_base_impl.py:737(array_split)
+     6912    0.001    0.000    0.003    0.000 fromnumeric.py:552(swapaxes)
+     6912    0.001    0.000    0.002    0.000 fromnumeric.py:48(_wrapfunc)
+       36    0.001    0.000    0.002    0.000 core.py:136(reduce_slots)
+     2304    0.001    0.000    0.002    0.000 core.py:115(view)
+     2304    0.001    0.000    0.001    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+     7197    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+     2304    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:2304(sum)
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:66(_wrapreduction)
+     6912    0.001    0.000    0.001    0.000 {method 'swapaxes' of 'numpy.ndarray' objects}
+      450    0.000    0.000    0.001    0.000 memmap.py:359(__getitem__)
+     6912    0.001    0.000    0.001    0.000 core.py:116(<genexpr>)
+
+
+
+gemma shared lru_direct slots=8 repeat=3
+         81591 function calls in 1.036 seconds
+
+   Ordered by: cumulative time
+   List reduced from 43 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        3    0.006    0.002    1.036    0.345 a_cache.py:66(solve_lru)
+     2304    0.860    0.000    0.874    0.000 core.py:119(project)
+      225    0.150    0.001    0.151    0.001 core.py:105(unpack)
+     2304    0.001    0.000    0.013    0.000 _shape_base_impl.py:798(split)
+     2304    0.005    0.000    0.011    0.000 _shape_base_impl.py:737(array_split)
+     6912    0.001    0.000    0.003    0.000 fromnumeric.py:552(swapaxes)
+     6912    0.001    0.000    0.002    0.000 fromnumeric.py:48(_wrapfunc)
+       36    0.001    0.000    0.002    0.000 core.py:136(reduce_slots)
+     2304    0.001    0.000    0.002    0.000 core.py:115(view)
+     2304    0.001    0.000    0.001    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:2304(sum)
+     2304    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:66(_wrapreduction)
+     6912    0.001    0.000    0.001    0.000 {method 'swapaxes' of 'numpy.ndarray' objects}
+      450    0.000    0.000    0.001    0.000 memmap.py:359(__getitem__)
+     4893    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+       36    0.001    0.000    0.001    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+     6912    0.001    0.000    0.001    0.000 core.py:116(<genexpr>)
+
+
+
+gemma shared a_cache slots=8 repeat=3
+         88617 function calls in 1.033 seconds
+
+   Ordered by: cumulative time
+   List reduced from 49 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        3    0.006    0.002    1.033    0.344 a_cache.py:51(solve)
+     2304    0.857    0.000    0.870    0.000 core.py:119(project)
+      225    0.150    0.001    0.151    0.001 core.py:105(unpack)
+     2304    0.001    0.000    0.013    0.000 _shape_base_impl.py:798(split)
+     2304    0.005    0.000    0.011    0.000 _shape_base_impl.py:737(array_split)
+     6912    0.001    0.000    0.003    0.000 fromnumeric.py:552(swapaxes)
+       36    0.001    0.000    0.002    0.000 core.py:136(reduce_slots)
+     6912    0.001    0.000    0.002    0.000 fromnumeric.py:48(_wrapfunc)
+     2304    0.001    0.000    0.002    0.000 a_cache.py:32(access)
+     2304    0.001    0.000    0.002    0.000 core.py:115(view)
+     2304    0.001    0.000    0.001    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:2304(sum)
+       36    0.000    0.000    0.001    0.000 fromnumeric.py:66(_wrapreduction)
+     2304    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+     6912    0.001    0.000    0.001    0.000 {method 'swapaxes' of 'numpy.ndarray' objects}
+     4926    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+      450    0.000    0.000    0.001    0.000 memmap.py:359(__getitem__)
+       36    0.001    0.000    0.001    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+
+

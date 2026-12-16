@@ -1,0 +1,16 @@
+test_decision_is_local_to_each_step (test_b.GroupingTests.test_decision_is_local_to_each_step) ... ok
+test_different_order_and_unnormalized_gates (test_b.GroupingTests.test_different_order_and_unnormalized_gates) ... ok
+test_hand_computed_weighted_sum (test_b.GroupingTests.test_hand_computed_weighted_sum) ... ok
+test_one_slot_with_singletons_and_repeated_experts (test_b.GroupingTests.test_one_slot_with_singletons_and_repeated_experts) ... ok
+test_shared_processes_every_row_and_reloads_each_step (test_b.GroupingTests.test_shared_processes_every_row_and_reloads_each_step) ... ok
+test_single_row_skips_sorting (test_b.GroupingTests.test_single_row_skips_sorting) ... ok
+test_stable_plan_is_a_permutation (test_b.GroupingTests.test_stable_plan_is_a_permutation) ... ok
+test_strided_inputs_and_128_experts (test_b.GroupingTests.test_strided_inputs_and_128_experts) ... ok
+test_distinct_weight_locations (test_models.ModelIsolationTests.test_distinct_weight_locations) ... ok
+test_local_checksums (test_models.ModelIsolationTests.test_local_checksums) ... ok
+test_require_medical_manifest (test_models.ModelIsolationTests.test_require_medical_manifest) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.880s
+
+OK
