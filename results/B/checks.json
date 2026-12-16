@@ -1,0 +1,11 @@
+{
+  "cases": 109,
+  "solver_checks": 218,
+  "max_abs": 4.76837158203125e-07,
+  "pinned_dev_cases": 9,
+  "random_cases": 100,
+  "synthetic_dim": 32,
+  "reference": "serial",
+  "seed": 7301,
+  "trace_sha256": "10bbd1b337b79483d10ca2c0023ec2aeaa74c2106fe9caf2e1c5bd4f8194a257"
+}

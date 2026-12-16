@@ -1,0 +1,156 @@
+{
+  "snapshots": [
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        1.76416015625,
+        1.703125,
+        1.7060546875
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        2.765625,
+        2.11376953125,
+        1.8662109375
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        2.73388671875,
+        2.32958984375,
+        1.98388671875
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        3.05517578125,
+        2.609375,
+        2.15234375
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        3.0390625,
+        2.802734375,
+        2.298828125
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        2.7216796875,
+        2.8154296875,
+        2.376953125
+      ]
+    }
+  ],
+  "layers": [
+    0,
+    7,
+    14,
+    22,
+    29
+  ],
+  "primary": [
+    "serial_direct",
+    "lru_direct",
+    "a_cache",
+    "group",
+    "b_group",
+    "combined",
+    "c_numpy1",
+    "c_numpy2",
+    "jit1",
+    "jit2",
+    "jit_fused1",
+    "jit_fused2"
+  ],
+  "concurrent": [
+    "serial_direct",
+    "lru_direct",
+    "a_lfu",
+    "a_cache",
+    "group",
+    "b_group",
+    "b_sorted"
+  ],
+  "repeat": 5,
+  "seed": 2869,
+  "slot_budget": 8,
+  "worker_counts": [
+    1,
+    2
+  ],
+  "schedule": "round_robin",
+  "platform": "macOS-26.7.3-arm64-arm-64bit",
+  "python": "3.12.14",
+  "numpy": "2.5.4",
+  "numba": "0.68.1",
+  "numpy_blas_build": "accelerate",
+  "blas_pools": [],
+  "revision": "1a39ff9e56375be188eac11900ecf7ba53c51f78",
+  "input_hashes": {
+    "depth_replay.py": "8886973270ca5173b83565e01ff237df959edbbe3706d7cbceb11db4baddf012",
+    "route_analysis.py": "6a9d6191cd467039b827f057215405363262d6db7eefa9294c612c3aa72bef30",
+    "scales.npz": "951c226506da160244390e07133f1a89537ac29a6c1db0c654ae8dc20a793ff1",
+    "fixtures.json": "6d4695cf71b6bd85d03f6fd64f4c59832b03f1661f737a2a5ce170e7b6a405fd",
+    "PLAN.md": "f550a06c6b4350e3ebfa4bccd7628a05e5db1e4466ff93b5312994141e7fc9c1",
+    "a_cache.py": "fdd63b5ac3cfbe2219493220221b564a101b0dee06d0896c4710558b260cda5a",
+    "b_group.py": "2130b72577c528e0067b4195151396436f029ada33b25f6a7d496aeaff47b5e8",
+    "banks/7/expert-hashes.json": "90e7eb654bbeec17da9b2406b4bcd55ab026b3849740329ea8c53092248bb2b6",
+    "banks/14/expert-hashes.json": "e2965d58a99b09736f8976dc05c5f71341e0e09565591dc6bd45fd4520a324ea",
+    "banks/22/expert-hashes.json": "c853f9154bc9456e5ad418a42913e5ce10d4697f78dfa996dde1f6446956ceb5",
+    "banks/29/expert-hashes.json": "801816e76756204be9e4965de428943f12178100d8183af296ce00d185047fd3",
+    "vectors.bin": "c213a26297e3297e93b808fd7476a946d7d5da9346e9fb13a356d6f61e4d4b79",
+    "routes.csv": "9b1d98e15158d3b883520c9d457d3a2df2d4581faad06c20221f42b511da5adc"
+  },
+  "runner_sha256": "aca01e5c6355b2ebacf652588cf3d5c893fa0a85f5a24b2d78b0ecd5583fe080",
+  "source": "Input activations from full IQ2_M inference with original BF16 weight banks",
+  "weights_0": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "weights_7": {
+    "layer": 7,
+    "model": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4f1f2c03e598f257c481bbeae18ac6ee7a4e6b6f15ff2de18bccc10b59d24ccd",
+    "down_proj": "4c169358e2f3a74934d1e096a2fa46a40fa2a44baa45dc1a96857f384c4f7220"
+  },
+  "weights_14": {
+    "layer": 14,
+    "model": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "ac66285b37c17f3c3aa9a90aff47d0e13eb90f9d93587884f93e6b720d4e9d70",
+    "down_proj": "b07780258390c26fd97b1d6a9110c216336a084f4a35051deeb84477c3313e02"
+  },
+  "weights_22": {
+    "layer": 22,
+    "model": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "9abddf9f456c78bc31383ade7cf9a97e07410ce0412227b516a9ea6a3bb18677",
+    "down_proj": "9f58ed3e8179e96e505b6ac7d61ae894769d79974e0bb806edac1fb0b38d8f95"
+  },
+  "weights_29": {
+    "layer": 29,
+    "model": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4a91fc009f05656041770e29b890ecd70a748c7e880c37706ffcd0a297e4b377",
+    "down_proj": "3ce881fd41b2a7390589d46c96956eb9883cbacac850bda50e9536772434ea1b"
+  }
+}

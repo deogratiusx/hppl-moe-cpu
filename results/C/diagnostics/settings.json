@@ -1,0 +1,27 @@
+{
+  "model": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "split": "dev",
+  "positions": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "slots": 8,
+  "python": "3.12.14",
+  "numpy": "2.5.4",
+  "source": {
+    "c_parallel.py": "aee491e8460f5ac3a6831791aa04d9af794a54ef9c5cd39c8a53525e6a8a269f",
+    "compare.py": "c4c33fa9a089bca1d23959b1e35dd048d6a6abef555bae86701a44ed2e019306",
+    "bench.py": "811d4a7022b0103e7f579674c62a784dcb619ad706d535ed055b0f380dbd1528"
+  }
+}

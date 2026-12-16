@@ -1,55 +1,78 @@
-"""AI-generated comparison controls. Every call starts with an empty slot map."""
+"""Small reference implementations for expert dispatch and weight reuse."""
 
 from collections import OrderedDict
+
 import numpy as np
+
 from core import project, reduce_slots
 
 
-def run(case, store, cache, group):
+def serial(case, store):
+    """Project one assignment at a time, in router order."""
     output = np.empty_like(case.x)
-    slots = OrderedDict()
-    for t, (x, ids, gates) in enumerate(case):
-        partial = np.empty((*ids.shape, x.shape[-1]), dtype=np.float32)
-        work = {}
-        for i, k in np.ndindex(ids.shape):
-            e = int(ids[i, k])
-            key = e if group else (i, k, e)
-            work.setdefault(key, []).append((i, k))
-        for key, pairs in work.items():
-            e = key if group else key[-1]
-            if e in slots:
-                slot = slots.pop(e)
-                w = store.view(slot)
-            else:
-                slot = (
-                    len(slots)
-                    if len(slots) < store.capacity
-                    else slots.popitem(last=False)[1]
-                )
-                w = store.unpack(e, slot)
-            if cache:
-                slots[e] = slot
-            if len(pairs) == 1:
-                i, k = pairs[0]
-                partial[i, k] = project(x[i], w)
-            else:
-                rows, indices = zip(*pairs)
-                partial[rows, indices] = project(x[list(rows)], w)
-        output[t] = reduce_slots(partial, gates)
+    partial = np.empty((*case.ids.shape[1:], case.x.shape[-1]), dtype=np.float32)
+    for step, (x, ids, gates) in enumerate(case):
+        for row, assignments in enumerate(ids):
+            for position, expert in enumerate(assignments):
+                weights = store.unpack(int(expert), 0)
+                partial[row, position] = project(x[row], weights)
+        output[step] = reduce_slots(partial, gates)
     return output
 
 
-def serial(case, store):
-    return run(case, store, False, False)
+def lru_weights(expert, store, slots):
+    """Access a resident expert or reuse the least recently used slot."""
+    if expert in slots:
+        slots.move_to_end(expert)
+        return store.view(slots[expert])
+
+    if len(slots) < store.capacity:
+        slot = len(slots)
+    else:
+        _, slot = slots.popitem(last=False)
+    weights = store.unpack(expert, slot)
+    slots[expert] = slot
+    return weights
 
 
 def lru(case, store):
-    return run(case, store, True, False)
+    """Use the same order as serial and retain weights across steps."""
+    output = np.empty_like(case.x)
+    slots = OrderedDict()
+    for step, (x, ids, gates) in enumerate(case):
+        partial = np.empty((*ids.shape, x.shape[-1]), dtype=np.float32)
+        for row, position in np.ndindex(ids.shape):
+            expert = int(ids[row, position])
+            partial[row, position] = project(x[row], lru_weights(expert, store, slots))
+        output[step] = reduce_slots(partial, gates)
+    return output
+
+
+def solve_grouped(case, store, cache):
+    output = np.empty_like(case.x)
+    slots = OrderedDict()
+    for step, (x, ids, gates) in enumerate(case):
+        partial = np.empty((*ids.shape, x.shape[-1]), dtype=np.float32)
+        groups = {}
+        for row, position in np.ndindex(ids.shape):
+            groups.setdefault(int(ids[row, position]), []).append((row, position))
+        for expert, assignments in groups.items():
+            weights = (
+                lru_weights(expert, store, slots) if cache else store.unpack(expert, 0)
+            )
+            if len(assignments) == 1:
+                row, position = assignments[0]
+                partial[row, position] = project(x[row], weights)
+            else:
+                rows, positions = zip(*assignments)
+                partial[rows, positions] = project(x[list(rows)], weights)
+        output[step] = reduce_slots(partial, gates)
+    return output
 
 
 def group(case, store):
-    return run(case, store, False, True)
+    return solve_grouped(case, store, cache=False)
 
 
 def combined(case, store):
-    return run(case, store, True, True)
+    return solve_grouped(case, store, cache=True)

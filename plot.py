@@ -3,6 +3,7 @@
 import json
 import sys
 from pathlib import Path
+
 from report import summarize
 
 COLORS = {
@@ -44,7 +45,7 @@ def plot(folder):
         "medgemma": "MedGemma 2 26B-A4B-it · Layer 0",
         "gemma": "Gemma 4 26B-A4B-it · Layer 0 · Reference",
         "tiny": "Synthetic test",
-    }[mode]
+    }.get(mode, mode.replace("_", " "))
     label(26, 40, f"{model} · Expert reuse on CPU", 26, True)
     label(26, 70, "Speedup vs serial  /  higher is faster  /  dashed line = 1×", 17)
     key = {(r["batch"], r["workload"], r["method"]): r for r in table}
@@ -70,7 +71,7 @@ def plot(folder):
                     left + scale * base / row[name] for name in ("max_ms", "min_ms")
                 ]
                 svg.append(
-                    f'<rect x="{left}" y="{y - 9}" width="{value * scale}" height="18" rx="3" fill="{COLORS[method]}"/>'
+                    f'<rect x="{left}" y="{y - 9}" width="{value * scale}" height="18" rx="3" fill="{COLORS.get(method, "#64748b")}"/>'
                 )
                 svg.append(
                     f'<path d="M {lo} {y} H {hi} M {lo} {y - 4} v 8 M {hi} {y - 4} v 8" stroke="#122334" stroke-width="1.5"/>'

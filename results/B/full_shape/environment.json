@@ -1,0 +1,59 @@
+{
+  "args": {
+    "mode": "gemma_routes_synthetic_weights",
+    "split": "dev",
+    "steps": 6,
+    "repeat": 3,
+    "batch": [
+      1,
+      4,
+      8
+    ],
+    "workload": [
+      "mixed",
+      "half",
+      "shared"
+    ],
+    "slots": 8,
+    "methods": [
+      "serial",
+      "group",
+      "b_previous",
+      "b_sorted",
+      "b_group"
+    ],
+    "out": "runs/b-shape-v2"
+  },
+  "revision": "archive",
+  "cpu": "unknown (sysctl unavailable)",
+  "platform": "macOS-26.6.2-x86_64-i386-64bit",
+  "python": "3.12.4",
+  "numpy": "2.4.3",
+  "blas": [],
+  "atol": 2e-05,
+  "rtol": 2e-05,
+  "trace_sha256": "10bbd1b337b79483d10ca2c0023ec2aeaa74c2106fe9caf2e1c5bd4f8194a257",
+  "trace_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+  "weights": "synthetic BF16",
+  "generator_seed": 9026,
+  "shapes": {
+    "gate_up_proj": [
+      128,
+      1408,
+      2816
+    ],
+    "down_proj": [
+      128,
+      2816,
+      704
+    ]
+  },
+  "reference": "serial",
+  "scripts": {
+    "b_group.py": "2130b72577c528e0067b4195151396436f029ada33b25f6a7d496aeaff47b5e8",
+    "core.py": "84a70319c03c38c1a9b52623dbd873b499284de0825a8c021c1be2fb51650ffc",
+    "controls.py": "2fb3181a253884d913fab5f277d079a32bcdcb7b5779f84b46516f860f2f58c4",
+    "results/B/full_shape.py": "98571dbab627efae844cf34c28dcbbeb62e729617a6df97d81fa55990201ff3e",
+    "results/B/previous.py": "52ddf655f03ab9db6c1079b428d78f6e751926caa97d32e5fe53bf69bf6e20e8"
+  }
+}

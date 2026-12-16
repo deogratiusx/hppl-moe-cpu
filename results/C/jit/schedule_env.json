@@ -1,0 +1,28 @@
+[
+  {
+    "utc": "2026-12-15T23:23:28.462404+00:00",
+    "load": [
+      3.361328125,
+      2.44580078125,
+      2.1982421875
+    ],
+    "cpu": "Apple M5",
+    "power": "Now drawing from 'AC Power'",
+    "lowpower": "lowpowermode         0",
+    "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+    "swap": "vm.swapusage: total = 5120.00M  used = 4481.69M  free = 638.31M  (encrypted)"
+  },
+  {
+    "utc": "2026-12-15T23:23:43.974752+00:00",
+    "load": [
+      3.96923828125,
+      2.6201171875,
+      2.26416015625
+    ],
+    "cpu": "Apple M5",
+    "power": "Now drawing from 'AC Power'",
+    "lowpower": "lowpowermode         0",
+    "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+    "swap": "vm.swapusage: total = 5120.00M  used = 4473.69M  free = 646.31M  (encrypted)"
+  }
+]

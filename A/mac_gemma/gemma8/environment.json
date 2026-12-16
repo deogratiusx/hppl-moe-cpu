@@ -1,0 +1,65 @@
+{
+  "args": {
+    "out": "runs/gemma8",
+    "mode": "gemma",
+    "split": "dev",
+    "methods": [
+      "serial",
+      "lru",
+      "a_cache"
+    ],
+    "workload": [
+      "mixed",
+      "shared"
+    ],
+    "batch": [
+      1,
+      8
+    ],
+    "steps": 12,
+    "slots": 8,
+    "repeat": 3
+  },
+  "revision": "91ea241d41d51ff271ab6dd3ee545573378bd16b",
+  "cpu": "Apple M4",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.14.6",
+  "numpy": "2.4.6",
+  "blas": [
+    {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libopenblas",
+      "version": "0.3.31",
+      "threading_layer": "pthreads",
+      "architecture": "neoversen1"
+    }
+  ],
+  "atol": 2e-05,
+  "rtol": 2e-05,
+  "model": {
+    "repo": "google/gemma-4-26B-A4B-it",
+    "revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+    "gate_up_proj": "4955b6e9b59d5be04d043e940b0d8295eef50573a09929ae6b5cea856c9acfb4",
+    "down_proj": "9c8d471b19eb257dd7fff8d8f45b3762e214830efb9e25ea9ba0a24f6917ed95",
+    "trace.npz": "10bbd1b337b79483d10ca2c0023ec2aeaa74c2106fe9caf2e1c5bd4f8194a257",
+    "oracle.npz": "208950ff11f97ef33cef665dd5acfdc6ea31752452d0c491297e711a3eba6a59"
+  },
+  "slot_mib": 22.6875,
+  "scripts": {
+    "controls.py": "2fb3181a253884d913fab5f277d079a32bcdcb7b5779f84b46516f860f2f58c4",
+    "plot.py": "081a9b6c26d27c769f9c2a00f5b045f3cca1ad7a23fd2d8b735b43cf4d608bdd",
+    "prepare_medgemma.py": "b8cfff75f0289806239ab83018b8d8c58acaaf0400b3223c5e4f8eb130ee07ad",
+    "core.py": "84a70319c03c38c1a9b52623dbd873b499284de0825a8c021c1be2fb51650ffc",
+    "bench.py": "811d4a7022b0103e7f579674c62a784dcb619ad706d535ed055b0f380dbd1528",
+    "make_oracle.py": "421beaefaafbdaecd99d832de9d53aa004ddd097e97e81d021e849e948da2948",
+    "a_cache.py": "fdd63b5ac3cfbe2219493220221b564a101b0dee06d0896c4710558b260cda5a",
+    "make_trace.py": "5e3761c122f0a10f7758d548fe43e75393215223846debc4c8b50c787344ac73",
+    "test_models.py": "a552111f377584cd46e60cc16fe7265e46cd73f6761c6aa6d1288712b94e9daf",
+    "test_a.py": "1724f4d848232ce85327097e460f4296d64c5385df416266c214fc7a15817d40",
+    "weights.py": "c44321183e4c9c7e979dbbee89b21b6d493d21cc66fda71f1c8c2c5b8134795f",
+    "source.py": "b12b8a3c5a63da133a65fcde3f291acf32c1b62c5f83f6ebc96666d5f86c8b5b",
+    "report.py": "d0b22d5f5298687c707f29d8248dd664c324535f8e08c3207df1c1c21cb1b860"
+  }
+}

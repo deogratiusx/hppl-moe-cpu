@@ -1,14 +1,14 @@
 """Offline checks for accidental mixing of model artifacts. No HF credentials needed."""
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import bench
 import core
-from source import MEDGEMMA, MED_REV
+from source import MED_REV, MEDGEMMA
 from weights import sha
 
 
@@ -32,7 +32,7 @@ class ModelIsolationTests(unittest.TestCase):
             patch.object(bench, "MED_DIR", Path(d)),
         ):
             root = Path(d)
-            hashes = dict(repo=MEDGEMMA, revision=MED_REV)
+            hashes = {"repo": MEDGEMMA, "revision": MED_REV}
             for name in (*bench.SPECS, "trace.npz", "oracle.npz"):
                 path = root / (name + ".bin" if name in bench.SPECS else name)
                 path.write_bytes(name.encode())
@@ -40,6 +40,10 @@ class ModelIsolationTests(unittest.TestCase):
             (root / "checksums.json").write_text(json.dumps(hashes))
             self.assertEqual(bench.verify_files("medgemma"), (root, hashes))
             (root / "oracle.npz").write_bytes(b"modified")
+            with self.assertRaisesRegex(ValueError, "oracle.npz"):
+                bench.verify_files("medgemma")
+            hashes.pop("oracle.npz")
+            (root / "checksums.json").write_text(json.dumps(hashes))
             with self.assertRaisesRegex(ValueError, "oracle.npz"):
                 bench.verify_files("medgemma")
 

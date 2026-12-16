@@ -1,0 +1,123 @@
+{
+  "snapshots": [
+    {
+      "utc": "2026-12-15T23:21:41.235340+00:00",
+      "load": [
+        1.7919921875,
+        1.5087890625,
+        1.853515625
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    },
+    {
+      "utc": "2026-12-15T23:22:01.121589+00:00",
+      "load": [
+        3.458984375,
+        1.91064453125,
+        1.9892578125
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    },
+    {
+      "utc": "2026-12-15T23:22:05.687994+00:00",
+      "load": [
+        4.0625,
+        2.0615234375,
+        2.0419921875
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    },
+    {
+      "utc": "2026-12-15T23:22:15.421057+00:00",
+      "load": [
+        4.29248046875,
+        2.17431640625,
+        2.08203125
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    },
+    {
+      "utc": "2026-12-15T23:22:32.719824+00:00",
+      "load": [
+        5.4267578125,
+        2.525390625,
+        2.20849609375
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    },
+    {
+      "utc": "2026-12-15T23:22:36.939259+00:00",
+      "load": [
+        5.15234375,
+        2.5166015625,
+        2.20703125
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    },
+    {
+      "utc": "2026-12-15T23:22:46.595973+00:00",
+      "load": [
+        5.14794921875,
+        2.5986328125,
+        2.2392578125
+      ],
+      "cpu": "Apple M5",
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": "lowpowermode         0",
+      "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded",
+      "swap": "vm.swapusage: total = 5120.00M  used = 3839.75M  free = 1280.25M  (encrypted)"
+    }
+  ],
+  "numba": "0.68.1",
+  "llvmlite": "0.50.0",
+  "model": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "python": "3.12.14",
+  "numpy": "2.5.4",
+  "machine": "arm64",
+  "os": "macOS-26.7.3-arm64-arm-64bit",
+  "sources": {
+    "kernel.cpp": "b671e75d1f8bbae463e420b311d1ed7545bb51e4ab6d4e842a5a616237caaa75",
+    "jit_kernel.py": "fb6e14879396a9859dc33472752e1d336d2877de3d18aeaa49e0e65405d4d714",
+    "native.py": "7b89aa2f248c2b17251d1b19878e3b358b9f8decea78ef0b67f09f41969da91a",
+    "measure.py": "390e1c3b0434ca2e52c5e31b2224465758ecf3bb7aa82960c1b704e6c08b4ac2",
+    "c_parallel.py": "24a7d34e18865d620c5d82d95ff87f8f3d490ebfbea89f573702c5476009d2d3",
+    "kernel.dylib": "4c532370f72828d6d8c8c5815f61241574af7ebe3e6027983073dc5220ff214f"
+  },
+  "signatures": [
+    "(Array(float32, 2, 'C', False, aligned=True), Array(float32, 2, 'C', False, aligned=True))",
+    "(Array(float32, 2, 'C', True, aligned=True), Array(float32, 2, 'C', False, aligned=True))",
+    "(Array(float32, 2, 'C', False, aligned=True), Array(uint16, 2, 'C', True, aligned=True))",
+    "(Array(float32, 2, 'C', True, aligned=True), Array(uint16, 2, 'C', True, aligned=True))"
+  ]
+}

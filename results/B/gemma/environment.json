@@ -1,0 +1,61 @@
+{
+  "args": {
+    "out": "runs/b-gemma-dev",
+    "mode": "gemma",
+    "repeat": 3,
+    "steps": 6,
+    "split": "dev",
+    "batch": [
+      1,
+      4,
+      8
+    ],
+    "workload": [
+      "mixed",
+      "half",
+      "shared"
+    ],
+    "slots": 8,
+    "methods": [
+      "serial",
+      "lru",
+      "group",
+      "combined",
+      "b_previous",
+      "b_sorted",
+      "b_group"
+    ]
+  },
+  "revision": "archive",
+  "cpu": "unknown (sysctl unavailable)",
+  "platform": "macOS-26.6.2-x86_64-i386-64bit",
+  "python": "3.12.4",
+  "numpy": "2.4.3",
+  "blas": [],
+  "atol": 2e-05,
+  "rtol": 2e-05,
+  "model": {
+    "repo": "google/gemma-4-26B-A4B-it",
+    "revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+    "gate_up_proj": "4955b6e9b59d5be04d043e940b0d8295eef50573a09929ae6b5cea856c9acfb4",
+    "down_proj": "9c8d471b19eb257dd7fff8d8f45b3762e214830efb9e25ea9ba0a24f6917ed95",
+    "trace.npz": "10bbd1b337b79483d10ca2c0023ec2aeaa74c2106fe9caf2e1c5bd4f8194a257",
+    "oracle.npz": "208950ff11f97ef33cef665dd5acfdc6ea31752452d0c491297e711a3eba6a59"
+  },
+  "slot_mib": 22.6875,
+  "scripts": {
+    "controls.py": "2fb3181a253884d913fab5f277d079a32bcdcb7b5779f84b46516f860f2f58c4",
+    "plot.py": "081a9b6c26d27c769f9c2a00f5b045f3cca1ad7a23fd2d8b735b43cf4d608bdd",
+    "test_b.py": "ceb9b56b8f58f7d9e93569cb2845d4fd54823784a4274a2c6ba2463a9da44b2d",
+    "prepare_medgemma.py": "b8cfff75f0289806239ab83018b8d8c58acaaf0400b3223c5e4f8eb130ee07ad",
+    "core.py": "84a70319c03c38c1a9b52623dbd873b499284de0825a8c021c1be2fb51650ffc",
+    "bench.py": "811d4a7022b0103e7f579674c62a784dcb619ad706d535ed055b0f380dbd1528",
+    "make_oracle.py": "421beaefaafbdaecd99d832de9d53aa004ddd097e97e81d021e849e948da2948",
+    "make_trace.py": "5e3761c122f0a10f7758d548fe43e75393215223846debc4c8b50c787344ac73",
+    "test_models.py": "a552111f377584cd46e60cc16fe7265e46cd73f6761c6aa6d1288712b94e9daf",
+    "weights.py": "c44321183e4c9c7e979dbbee89b21b6d493d21cc66fda71f1c8c2c5b8134795f",
+    "source.py": "b12b8a3c5a63da133a65fcde3f291acf32c1b62c5f83f6ebc96666d5f86c8b5b",
+    "b_group.py": "2130b72577c528e0067b4195151396436f029ada33b25f6a7d496aeaff47b5e8",
+    "report.py": "d0b22d5f5298687c707f29d8248dd664c324535f8e08c3207df1c1c21cb1b860"
+  }
+}

@@ -22,12 +22,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
 import numpy as np
 from threadpoolctl import threadpool_info, threadpool_limits
 
 import controls
 from core import Store, load_weights, replay, selection, tiny
-from source import ROOT, CACHE, MED_DIR, MEDGEMMA, MED_REV, GEMMA, REV
+from source import CACHE, GEMMA, MED_DIR, MED_REV, MEDGEMMA, REV, ROOT
 from weights import SPECS, sha
 
 ATOL = 2e-5
@@ -57,7 +58,7 @@ def verify_files(mode):
         raise ValueError("Incorrect MedGemma revision")
     for key in (*SPECS, "trace.npz", "oracle.npz"):
         p = bank / (key + ".bin") if key in SPECS else root / key
-        if not p.is_file() or sha(p) != expected[key]:
+        if key not in expected or not p.is_file() or sha(p) != expected[key]:
             raise ValueError(f"Check file {p}. Run python {command} for missing files.")
     return root, expected
 
@@ -94,23 +95,35 @@ def describe(args):
                 cpu = line.split(":", 1)[1].strip()
                 break
     if sys.platform == "darwin":
-        cpu = subprocess.check_output(
-            ["sysctl", "-n", "machdep.cpu.brand_string"], text=True
-        ).strip()
-    return dict(
-        args=vars(args),
-        revision=version,
-        cpu=cpu,
-        platform=platform.platform(),
-        python=platform.python_version(),
-        numpy=np.__version__,
-        blas=[
+        try:
+            cpu = subprocess.check_output(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            cpu = cpu or platform.machine()
+    return {
+        "args": vars(args),
+        "revision": version,
+        "cpu": cpu,
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "blas_requested_threads": 1,
+        "parallel": {
+            "workers_requested": os.environ.get("MOE_WORKERS", "8"),
+            "schedule": os.environ.get("MOE_SCHEDULE", "round_robin"),
+        }
+        if "c_parallel" in args.methods
+        else None,
+        "blas": [
             {k: v for k, v in item.items() if k != "filepath"}
             for item in threadpool_info()
         ],
-        atol=ATOL,
-        rtol=RTOL,
-    )
+        "atol": ATOL,
+        "rtol": RTOL,
+    }
 
 
 def run(args):
@@ -129,7 +142,10 @@ def run(args):
     folder.mkdir(parents=True, exist_ok=False)
     details = describe(args)
     if args.mode != "tiny":
-        details["model"] = {"repo": GEMMA, "revision": REV, **hashes}
+        repo, revision = (
+            (MEDGEMMA, MED_REV) if args.mode == "medgemma" else (GEMMA, REV)
+        )
+        details["model"] = {**hashes, "repo": repo, "revision": revision}
     details["slot_mib"] = store.size_bytes / args.slots / 2**20
     details["scripts"] = {f.name: sha(f) for f in ROOT.glob("*.py")}
     (folder / "environment.json").write_text(json.dumps(details, indent=2))
