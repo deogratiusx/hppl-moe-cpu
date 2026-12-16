@@ -1,60 +1,60 @@
-# C · Сколько даёт Numba на CPU?
+# C · How much does Numba help on CPU?
 
-**Основной эксперимент на Apple M5 при питании от сети.** Экспертная ветвь слоя 0 MedGemma 2, шесть позиций dev 7–12. На восьми разных входах Numba с распаковкой во время умножения сократила медиану с 158,37 до 30,29 мс (5,23× относительно NumPy). Собственное ядро C++/NEON заняло 26,64 мс. Полную генерацию и медицинское качество здесь не оцениваем.
+**Apple M5 on AC power.** We measured the MedGemma 2 layer-zero expert branch on dev positions 7–12. For eight distinct inputs, converting weights within the Numba multiplication loop reduced median time from 158.37 to 30.29 ms (5.23× over NumPy). Our C++/NEON kernel took 26.64 ms. This study covers expert computation only.
 
-[Открыть Colab для x86](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb) · [Измерения](raw.csv) · [Сводка](summary.csv) · [Отношения медиан](ratios.csv) · [Окружение](environment.json)
+[Open x86 Colab](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb) · [Measurements](raw.csv) · [Summary](summary.csv) · [Median ratios](ratios.csv) · [Environment](environment.json)
 
-![Медиана и масштабируемость пяти реализаций](scaling.png)
+![Median time and scaling of five implementations](scaling.png)
 
-## Как читать эксперимент
+## Reading the experiment
 
-Все варианты используют одно циклическое распределение групп экспертов и одинаковую редукцию в Python. Первая строка использует NumPy с нативной библиотекой Accelerate. В двух парах ниже сначала расширяем веса BF16 в полные матрицы FP32 через Store.unpack, затем меняем загрузку весов, расширяя их прямо при умножении. Все маршруты и исходные веса неизменны.
+Each method uses the same round-robin assignment, Python reduction, routes and source weights. The first uses NumPy with native Accelerate. For each of Numba and C++, we first expand BF16 matrices to FP32 with Store.unpack, then compare against widening during multiplication.
 
-| Реализация | 1 работник | 2 | 4 | 8 | T₁/T₈ |
+| Implementation | 1 worker | 2 | 4 | 8 | T₁/T₈ |
 |---|---:|---:|---:|---:|---:|
-| NumPy | 212,29 | 170,76 | 171,35 | 158,37 | 1,34× |
-| Numba с копией | 232,14 | 144,64 | 111,64 | 103,51 | 2,24× |
-| Numba с объединением | 90,68 | 53,56 | 39,48 | 30,29 | 2,99× |
-| C++ с копией | 192,55 | 123,34 | 109,99 | 99,37 | 1,94× |
-| C++ с объединением | 79,77 | 46,06 | 33,50 | 26,64 | 2,99× |
+| NumPy | 212.29 | 170.76 | 171.35 | 158.37 | 1.34× |
+| Numba with copy | 232.14 | 144.64 | 111.64 | 103.51 | 2.24× |
+| Fused Numba | 90.68 | 53.56 | 39.48 | 30.29 | 2.99× |
+| C++ with copy | 192.55 | 123.34 | 109.99 | 99.37 | 1.94× |
+| Fused C++ | 79.77 | 46.06 | 33.50 | 26.64 | 2.99× |
 
-[Numba](jit_kernel.py) компилирует одну функцию для двух типов весов. При двух байтах сдвигаем биты и читаем результат как FP32. При четырёх используем готовый FP32. Нативный цикл освобождает GIL, внешний ThreadPoolExecutor управляет параллелизмом. Разрешены перестановка сложений и совмещение умножения со сложением, поэтому проверяем численный допуск. Numba вычисляет отдельное скалярное произведение для каждой строки. [NEON](../neon/kernel.cpp) явно использует четыре веса сразу для всех строк группы. Разницу между ними нельзя целиком приписывать языку.
+[Numba](jit_kernel.py) compiles one function for two weight types. It shifts two-byte values and reads the bits as FP32, or uses existing four-byte FP32 values. The native loop releases the GIL and ThreadPoolExecutor supplies parallelism. We check numerical tolerances because the compiler may reassociate sums and contract multiply-add operations. Numba computes a separate dot product for each row. [NEON](../neon/kernel.cpp) explicitly reuses four weights across all rows in a group. This implementation difference also affects timings.
 
-**Что дало объединение при восьми работниках?** Внутри Numba ускорение равно 3,42×, внутри C++ 3,73×. На одном работнике Numba с готовой копией даже медленнее NumPy. Основное улучшение повторяется в обеих реализациях после отказа от полной временной матрицы. Непосредственно трафик DRAM не измерялся.
+**Fusion with eight workers** gave 3.42× within Numba and 3.73× within C++. With one worker, Numba using a full copy was slower than NumPy. Both implementations improved most when we removed the temporary matrix. Physical DRAM traffic remains unmeasured.
 
-**Зависимость от нагрузки.** Лучшие медианы каждой реализации по четырём лимитам, мс.
+**Workload sensitivity.** Lowest median time in ms across four worker limits per implementation.
 
-| Входы | NumPy | Numba fused | C++ fused | NumPy / Numba |
+| Inputs | NumPy | Numba fused | C++ fused | NumPy / Numba |
 |---|---:|---:|---:|---:|
-| Один | 34,33 | 6,58 | 6,71 | 5,22× |
-| Восемь разных | 158,37 | 30,29 | 26,64 | 5,23× |
-| Восемь с общей инструкцией | 56,83 | 23,31 | 18,92 | 2,44× |
+| One | 34.33 | 6.58 | 6.71 | 5.22× |
+| Eight distinct | 158.37 | 30.29 | 26.64 | 5.23× |
+| Eight with a shared instruction | 56.83 | 23.31 | 18.92 | 2.44× |
 
-На одном входе фиксировать победителя между двумя объединёнными ядрами преждевременно. Для отношения Numba / C++ интервал 0,91–1,03 включает единицу. На общих входах больше строк используют одни веса, что может давать дополнительное преимущество явному повторному использованию весов в NEON.
+With one input the Numba/C++ interval of 0.91–1.03 includes parity. With shared prefixes, more rows use each matrix, which may favor explicit reuse in NEON.
 
-## Насколько устойчив результат
+## Repeatability
 
-[Замер](measure.py) включает весь solve_with, пул, группировку, активацию и сумму. Две серии с разным перемешиванием, каждая с прогревом и семью раундами. Нет компиляции новых сигнатур в зачётных вызовах. Всего 840 замеров, каждый сверен с Transformers при atol и rtol 2×10⁻⁵. Максимальная абсолютная ошибка меньше 7,16×10⁻⁷. 7 основных тестов прошли. Для каждого из JIT и NEON проверены 324 пары tiny, 32 пары матриц и 6 ошибочных входов.
+The [timing](measure.py) covers all of solve_with, including the pool, grouping, activation and reduction. Each of two independently shuffled series had a warm-up and seven rounds. Compiled signatures stayed fixed during timing. All 840 measurements passed Transformers checks with atol and rtol of 2×10⁻⁵. Maximum absolute error was below 7.16×10⁻⁷. Seven core tests passed. JIT and NEON each passed 324 tiny pairs, 32 matrix pairs and six invalid inputs.
 
-Сводная оценка делит медианы по 14 наблюдениям. На разных входах с восемью работниками NumPy / Numba fused в двух сериях отдельно равно 5,03× и 4,94×. Медиана объединённых замеров может давать отношение вне этого диапазона. [Анализ](analyze.py) повторно выбирает целые раунды с возвращением внутри каждой серии 10 000 раз. Для 5,23× получен условный 95% интервал 4,95–5,26×. Он описывает разброс раундов при данных двух сериях, не учитывает смену машины, режима питания или документов. Для best минимум медиан определяется заново в каждой выборке.
+We divide pooled medians over 14 observations. For eight distinct inputs and eight workers the two separate NumPy/fused Numba ratios were 5.03× and 4.94×. The ratio of pooled medians can fall outside this range. The [analysis](analyze.py) resamples whole rounds with replacement within each series 10,000 times. The 5.23× estimate has a conditional 95% interval of 4.95–5.26×. This reflects variation within these series only. For best configurations we reselect the minimum median in each sample.
 
-Все семь снимков состояния показывают AC, энергосбережение отключено, системных предупреждений о перегреве нет. Точные частоты, температура кристалла и распределение по ядрам не фиксировались. В [предыдущем опыте](../neon/README.md) NumPy на восьми потоках дал 312,88 мс. Питание тогда не регистрировали в стенде. Новый повтор не изолирует причинный эффект питания. Серии не смешиваем.
+All seven snapshots show AC power, low power mode disabled and no thermal warnings. Exact clocks, die temperature and core placement were unrecorded. The [previous run](../neon/README.md) measured 312.88 ms with eight NumPy workers and lacked power metadata. We keep the series separate because the rerun cannot isolate the effect of power.
 
-## Дополнительная проверка планировщиков
+## Additional scheduler check
 
-[140 отдельных замеров](schedules.csv) при mixed B=8, лимит 8, по 14 повторов с перемешиванием после прогрева. [Среда](schedule_env.json). Проверка относительно Transformers пройдена. Последовательный group дал 263,92 мс.
+[140 separate measurements](schedules.csv) on mixed B=8 with a limit of eight and 14 shuffled repeats after warm-up. [Environment](schedule_env.json). All outputs matched Transformers. Single-threaded group took 263.92 ms.
 
-| Ядро | По кругу | Балансировка | Adaptive |
+| Kernel | Round-robin | Balanced | Adaptive |
 |---|---:|---:|---:|
-| NumPy | 156,68 | 157,19 | 208,08 |
-| Numba fused | 31,43 | 30,94 | 44,75 |
-| C++ fused | 28,39 | 27,29 | 39,71 |
+| NumPy | 156.68 | 157.19 | 208.08 |
+| Numba fused | 31.43 | 30.94 | 44.75 |
+| C++ fused | 28.39 | 27.29 | 39.71 |
 
-Первые две стратегии близки. Старая калибровка Adaptive на NumPy проиграла и при переносе на два новых ядра. Это не проверка заново обученного планировщика. Не подменяем основной контроль отдельным самым быстрым замером.
+The first two policies were close. Adaptive used the old NumPy calibration and was slower on both new kernels. Recalibration remains untested. The main comparison retains its original control.
 
-## Повтор на Mac
+## Repeat on Mac
 
-Из корня проекта после [подготовки MedGemma](../../../MEDGEMMA.md), Python 3.12, Apple clang 21. Понадобится питание от сети без Low Power Mode. Выберите свежие каталоги вывода.
+From the repository root after [preparing MedGemma](../../../MEDGEMMA.md), use Python 3.12 and Apple clang 21. Connect AC power, disable Low Power Mode and choose fresh output directories.
 
 ```bash
 python -m pip install numpy==2.5.4 numba==0.68.1 llvmlite==0.50.0 threadpoolctl==3.8.0 matplotlib==3.11.2
@@ -69,10 +69,10 @@ python "$d/analyze.py" runs/ac/repeat
 python "$d/schedules.py" runs/ac/kernel.dylib runs/ac/schedules-repeat
 ```
 
-Для пересчёта опубликованных результатов без весов достаточно NumPy, Matplotlib и команды `python results/C/jit/analyze.py`.
+To regenerate published results without weights use NumPy, Matplotlib and `python results/C/jit/analyze.py`.
 
-## Colab и переносимость
+## Colab and portability
 
-[Ноутбук](colab.ipynb) фиксирует ревизию кода и проверяет наличие AVX2 и FMA. Первые две ячейки работают без весов. Полный запуск требует разрешённого доступа к MedGemma и HF_TOKEN в Colab Secrets. Используется [порт x86](avx2.cpp), восемь чисел в регистре вместо четырёх. Локально проверены 32 пары вычислений на синтетических матрицах под Rosetta. [Сравнение с Intel Xeon в Colab](../x86/README.md) выполнено на тех же входах. Доступные CPU и квоты могут меняться между сессиями, см. [FAQ Colab](https://research.google.com/colaboratory/faq.html). Для сравнения A/B/C используйте один процесс общей версии bench.py после объединения. Этот ноутбук проверяет только расширение C на dev и не затрагивает командный test.
+The [notebook](colab.ipynb) pins the code revision and checks AVX2 and FMA. The first two cells work without weights. A full run requires MedGemma access and HF_TOKEN in Colab Secrets. The [x86 port](avx2.cpp) uses eight values per register versus four on ARM. We checked 32 synthetic matrix pairs locally under Rosetta. The [Intel Xeon comparison](../x86/README.md) used the same inputs. Colab CPUs and quotas vary between sessions, as described in the [Colab FAQ](https://research.google.com/colaboratory/faq.html). For the team comparison run all three methods in one integrated bench.py process. The notebook covers C on dev only.
 
-Иван предложил проверить вклад Python, режим питания и переносимость. Codex написал обе специализации Numba, порт AVX2, тесты и анализ, провёл замеры на Mac и подготовил материалы.
+Ivan proposed testing Python’s contribution, power settings and portability. Codex wrote both Numba specializations, the AVX2 port, tests and analysis, measured the Mac runs and prepared the materials.

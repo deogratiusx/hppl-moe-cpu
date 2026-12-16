@@ -1,20 +1,20 @@
-# Работа в этом репозитории
+# Working in this repository
 
-Прочитайте [README](README.md), [протокол](PROTOCOL.md) и задание своей роли. Для начала достаточно фразы «Я выполняю A» (либо B, C). Если роль не указана и её нельзя определить по ветке, уточните её. Этот публичный учебный репозиторий не требует доступа к другим проектам.
+Read the [README](README.md), [protocol](PROTOCOL.md) and the brief for your role. The contributor can say “I am working on A” (or B or C). Ask for the role if neither the request nor the branch identifies it. Keep this public course project independent of other projects.
 
-**Основная модель — [MedGemma 2 26B-A4B-it](MEDGEMMA.md).** Все три метода оцениваем на её экспертной ветви слоя 0 (`--mode medgemma`). При отсутствии доступа можно разработать модуль на `tiny` и открытой Gemma 4 (`--mode gemma`). Помечайте такие результаты как контрольные. Координатор запускает объединённые реализации на MedGemma 2. Личные ключи не передавайте.
+Use [MedGemma 2 26B-A4B-it](MEDGEMMA.md) for the main layer-zero comparison (`--mode medgemma`). For development, use `tiny` or the public Gemma 4 control (`--mode gemma`) and label these runs accordingly. The coordinator runs the integrated MedGemma comparison. Keep credentials private.
 
-| Роль | Ветка в общем репозитории | Основной модуль | Тест | Материалы |
+| Role | Shared branch | Implementation | Tests | Results |
 |---|---|---|---|---|
-| [A · Надя](tasks/A.md) | `study/cache` | `a_cache.py` | `test_a.py` | `results/A/` |
-| [B · Савва](tasks/B.md) | `study/group` | `b_group.py` | `test_b.py` | `results/B/` |
-| [C · Иван](tasks/C.md) | `study/threads` | `c_parallel.py` | `test_c.py` | `results/C/` |
+| [A · Nadezhda](tasks/A.md) | `study/cache` | `a_cache.py` | `test_a.py` | `results/A/` |
+| [B · Savva](tasks/B.md) | `study/group` | `b_group.py` | `test_b.py` | `results/B/` |
+| [C · Ivan](tasks/C.md) | `study/threads` | `c_parallel.py` | `test_c.py` | `results/C/` |
 
-1. Проверьте текущую ветку по таблице. Для начала работы переключитесь на существующую ветку своей роли по [памятке](START.md). Сначала запустите `tiny` с контролями, затем добавьте свой модуль и тесты `unittest`. Запускайте `python -m unittest test_a` с буквой своей роли. Все модули должны импортироваться без запуска эксперимента.
-2. Реализуйте `solve(case, store)`, измерьте `dev` со своей функцией и ближайшим контролем. Покажите участнику на маленьком примере, как меняется порядок вычислений и как проверяется результат. Профилирование проводите отдельно от замера.
-3. Работайте в файлах своей строки. Общие данные, допуски, контрольные реализации и стенд остаются одинаковыми. Если выявлена ошибка в них, предложите отдельное исправление для всех. В основной функции используйте NumPy и стандартную библиотеку. Дополнительные зависимости для графиков укажите в своей папке.
-4. В `results/<роль>/` положите короткий `README.md`, скрипт построения графика, сам график и нужные CSV с параметрами среды. Сырые рабочие запуски в `runs/` игнорируются Git. Скопируйте отобранные файлы под понятными именами. Уберите из публикации личные пути, данные и ключи. Никогда не коммитьте `cache/`, веса или реальные документы.
-5. В README зафиксируйте гипотезу, алгоритм, что показал профиль, тесты, что не сработало, один прогноз для `test` до запуска и вклад человека/ИИ. В PR укажите команды воспроизведения и значения по умолчанию. Проверьте diff. Для публикации используйте свою ветку и PR в `main`. Форк не требуется.
-6. Общий `test` запускает координатор один раз после слияния всех реализаций. В индивидуальной работе не используйте его для настройки. Прогнозы остаются в истории даже при отрицательном результате.
+1. Check the branch against the table and follow the [setup guide](START.md). Run the controls on `tiny` before adding your module and unit tests. Run `python -m unittest test_a` with your role letter. Imports must be free of benchmark side effects.
+2. Implement `solve(case, store)` and compare it with the closest control on `dev`. Show how the execution order changes and verify a small example. Profile separately from timing.
+3. Edit the files for your role. Use the same data, tolerances, controls and harness across roles. Propose shared fixes separately. Use NumPy and the standard library for the main function. Document any plotting dependencies in your folder.
+4. Put a short README, plot script, figure, CSVs and environment details in `results/<role>/`. Git ignores `runs/`. Copy selected outputs under descriptive names. Remove private paths, data and keys. Never commit `cache/`, weights or real records.
+5. Document the hypothesis, algorithm, profile, tests, unsuccessful ideas, one prediction before running `test` and human and AI contributions. Review the diff and submit a PR from your branch to `main` with commands and defaults. A fork is optional.
+6. The coordinator runs the shared `test` once after integration. Tune on `dev` and retain the original predictions in history regardless of the outcome.
 
-На защите автор объясняет алгоритм, узкое место и способ независимой проверки. Готовые четыре контроля и стартовый стенд созданы с помощью ИИ. Работа участника оценивается по собственному изменению, диагностике и интерпретации.
+Each contributor should explain their algorithm, bottleneck and independent verification. AI assisted with the four controls and initial harness. Assessment focuses on each contributor’s changes, diagnostics and interpretation.

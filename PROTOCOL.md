@@ -1,10 +1,10 @@
-# Общий эксперимент
+# Shared layer-zero benchmark
 
-**Основная модель — [MedGemma 2 26B-A4B-it](MEDGEMMA.md).** Все три метода оцениваем на её экспертной ветви слоя 0 (`--mode medgemma`). При отсутствии доступа можно разработать модуль на `tiny` и открытой Gemma 4 (`--mode gemma`). Помечайте такие результаты как контрольные. Координатор запускает объединённые реализации на MedGemma 2. Личные ключи не передавайте.
+Use [MedGemma 2 26B-A4B-it](MEDGEMMA.md) in `--mode medgemma` for the primary experiment. Develop on `tiny` or the public Gemma 4 control (`--mode gemma`) and label each run. The coordinator evaluates all methods on MedGemma 2. Keep credentials private.
 
-## Что считаем
+## Computation
 
-Один шаг берёт по одному уже вычисленному вектору из B последовательностей. Для строки i маршрутизатор выбрал восемь пар (эксперт, коэффициент). На выходе нужна сумма восьми взвешенных векторов. Все шаги решаем по очереди. Веса разрешено сохранять между шагами в пределах выделенных слотов. Будущие назначения недоступны алгоритму до следующего шага.
+At each step, take one precomputed vector from each of B sequences. For row i the router has selected eight expert IDs and their coefficients. Compute the weighted sum of eight output vectors. Process steps in order. Only weights held within the slot budget can survive between steps. Future assignments become available at the next step.
 
 ```python
 from core import project, reduce_slots
@@ -21,60 +21,60 @@ def solve(case, store):
     return output
 ```
 
-Работающий пример — [controls.py](controls.py). Данные и функции — [core.py](core.py).
+See [controls.py](controls.py) for working examples and [core.py](core.py) for data structures and operations.
 
-| Объект | Контракт |
+| Object | Contract |
 |---|---|
-| `case.x` | FP32, [шаги, B, D], D=2816 в `medgemma` и `gemma` и 128 в `tiny` |
-| `case.ids` и `case.gates` | [шаги, B, 8], ID и готовые коэффициенты с масштабом эксперта. Не перенормировать |
-| `store.capacity` | Общий бюджет на вызов, включая все потоки. Таблица резидентов пуста при старте каждого `solve` |
-| `store.unpack(e, j)` | Расширяет BF16 в FP32 сдвигом битов в слот j, увеличивает счётчик и возвращает пару матриц |
-| `store.view(j)` | Ссылки на текущие матрицы. Перезапись слота меняет данные по этим ссылкам |
-| `project(x, w)` | Для строки или блока вычисляет две проекции, GELU с приближением tanh, поэлементное произведение и выходную проекцию |
-| `reduce_slots(partial, gates)` | Взвешенная сумма в исходном порядке назначений. Результат `solve` имеет тип и форму `case.x` |
+| `case.x` | FP32, shape `[steps, B, D]` with D=2816 for both real models and 128 for `tiny` |
+| `case.ids` and `case.gates` | Shape `[steps, B, 8]`. Coefficients already include expert scaling. Preserve them exactly. |
+| `store.capacity` | Slot budget across all workers. Each `solve` starts with an empty resident map. |
+| `store.unpack(e, j)` | Expand BF16 bits into FP32 slot j, increment its counter and return both matrices. |
+| `store.view(j)` | Return views of the current slot. Overwriting the slot changes the referenced data. |
+| `project(x, w)` | Compute two projections, tanh-approximated GELU, elementwise multiplication and the output projection for a vector or block. |
+| `reduce_slots(partial, gates)` | Sum weighted outputs in router order. Return the same shape and dtype as `case.x`. |
 
-Входы доступны только для чтения. Во всех методах нужны все восемь назначений, включая повторяющиеся строки. Запрещены кэширование готового выхода, загрузка ответов из эталона и выделение дополнительного банка распакованных матриц. Планирование, копирование строк, создание пула и синхронизация входят в измеряемое время.
+Treat inputs as read-only. Compute all eight assignments for each row, including repeated rows. Do not cache completed outputs, read answers from the reference or allocate another bank of expanded weights. Include planning, row copies, pool creation and synchronization in elapsed time.
 
-## Как получен пример
+## Input preparation
 
-- Основной режим использует [веса MedGemma 2](https://huggingface.co/google/medgemma-2-26B-A4B-it/tree/7b3cfd24a9016d61812993108993b225c840f38e). [prepare_medgemma.py](prepare_medgemma.py) читает фрагменты safetensors, вычисляет маршруты и эталон, сохраняет их вместе с матрицами и SHA-256 в `cache/medgemma/<ревизия>/`. Хеши позволяют проверить неизменность файлов между прогонами. Веса обеих моделей отсутствуют в Git.
-- [make_trace.py](make_trace.py) обрабатывает 8 вымышленных фраз и их 8 вариантов с общей инструкцией. Для каждой берутся BOS и 31 токен. Эмбеддинги, причинное внимание, остаточная связь, нормализация и маршрутизатор дают 512 позиций с реальными маршрутами. Сохранены входы экспертной ветви, ID, коэффициенты и ID токенов в `trace.npz`. Здесь это воспроизведение позиций входного текста, без авторегрессионной генерации.
-- [make_oracle.py](make_oracle.py) вычисляет `oracle.npz` через [Gemma4TextExperts из Transformers](https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py) в режиме eager. Для каждой последовательности загружаются только выбранные эксперты с перенумерацией индексов. Общий плотный MLP, последующая нормализация и остаточное сложение вне границ теста.
-- Только для контрольной Gemma 4 используйте `weights.py` и готовые массивы из корня репозитория. Воспроизвести их происхождение можно в отдельном клоне после загрузки весов. В пилоте использовались Python 3.12.14, NumPy 2.5.4, torch 2.14.1 на CPU, transformers 5.20.2 и tokenizers 0.23.3. Команды `python make_trace.py` и `python make_oracle.py` перезаписывают локальные массивы. На другой платформе сравните ID и численные отклонения с оригиналами. Для контрольного сравнения берите исходные файлы Gemma 4 с хешами из Git.
+- For [MedGemma 2 weights](https://huggingface.co/google/medgemma-2-26B-A4B-it/tree/7b3cfd24a9016d61812993108993b225c840f38e), [prepare_medgemma.py](prepare_medgemma.py) reads selected safetensors ranges, computes routes and reference outputs and saves them with the matrices and SHA-256 hashes under `cache/medgemma/<revision>/`. The hashes detect changes between runs. Keep model weights outside Git.
+- [make_trace.py](make_trace.py) uses eight fictional Russian prompts and eight variants with a shared instruction. Each contains BOS and 31 tokens. Embeddings, causal attention, a residual connection, normalization and routing yield 512 input positions. The `trace.npz` archive stores expert inputs, expert IDs, coefficients and token IDs. This benchmark replays positions from the input text.
+- [make_oracle.py](make_oracle.py) computes `oracle.npz` with [Transformers Gemma4TextExperts](https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py) in eager mode. For each sequence it loads only the selected experts and remaps indices. The shared dense MLP, subsequent normalization and residual addition sit outside the timer.
+- The Gemma 4 control uses `weights.py` and the arrays at the repository root. To regenerate them in a separate clone after downloading the weights, run `python make_trace.py` and `python make_oracle.py`. These commands overwrite local arrays. The pilot used Python 3.12.14, NumPy 2.5.4, CPU torch 2.14.1, transformers 5.20.2 and tokenizers 0.23.3. Check IDs and numerical deviations on other platforms. Use the original Git checksums for the controlled Gemma 4 comparison.
 
-## Три управляемые нагрузки
+## Three workloads
 
-| Имя | Состав пакета |
+| Name | Batch composition |
 |---|---|
-| `mixed` | Разные начала |
-| `half` | Чередуются исходная фраза и вариант с общей инструкцией |
-| `shared` | Одна инструкция перед разными фразами. Позиции 1–23 совпадают, далее тексты расходятся |
+| `mixed` | Different opening text |
+| `half` | Alternate the original prompts with prompts containing a shared instruction |
+| `shared` | A common instruction precedes different prompts. Positions 1–23 match, then the sequences diverge. |
 
-`dev` берёт позиции 1–12, `test` — 17–28 тех же последовательностей. Это отложенные позиции, документы общие. Считайте реальную повторяемость на каждом шаге. При B=1 режимы `mixed` и `half` совпадают. В `shared` ранние строки служат предельным случаем. На практике повторяющийся префикс может обрабатываться отдельно. Не переносите этот выигрыш на произвольный поток запросов.
+`dev` covers positions 1–12 and `test` covers held-out positions 17–28 in the same documents. Measure actual reuse at each step. For B=1, `mixed` and `half` coincide. Early `shared` steps are an extreme case. Production systems can handle common prefixes separately, so the gains may differ on general traffic.
 
-## Контроли и измерения
+## Controls and timing
 
-| Метод | Группы по эксперту внутри шага | LRU распакованных весов |
+| Method | Group by expert within a step | LRU for expanded weights |
 |---|---|---|
-| `serial` | Нет | Нет |
-| `lru` | Нет | Да |
-| `group` | Да | Нет |
-| `combined` | Да | Да |
+| `serial` | No | No |
+| `lru` | No | Yes |
+| `group` | Yes | No |
+| `combined` | Yes | Yes |
 
-В объединённой версии `serial` проходит назначения напрямую, а `lru` использует тот же упорядоченный обход. Исторический пилот относится к записанным версиям файлов. Так можно раздельно оценить пользу группировки и повторного использования слотов. Для взаимодействия сравните `Tserial/Tlru` с `Tgroup/Tcombined` при одинаковом пакете. Они могут сильно различаться.
+In the integrated version, `serial` and `lru` visit assignments in the same order. The original pilot used its own recorded revisions. Compare `Tserial/Tlru` with `Tgroup/Tcombined` on identical batches to measure how grouping affects the benefit of caching.
 
-- [bench.py](bench.py) запрашивает 1 внутренний поток BLAS до импорта NumPy. Проверьте `environment.json`. Пустой список BLAS означает, что фактическое число потоков библиотекой не подтверждено. Тестируйте без других тяжёлых задач.
-- Один прогрев каждого варианта, затем повторы с перемешиванием порядка методов. Программный кэш пуст перед каждым вызовом, файловый кэш ОС не сбрасывается. Время подготовки файлов, ввода трассы и проверки ответа исключено.
-- Каждый выход проверяется по размерности, типу, конечности и условию `abs(y − ref) ≤ 2e−5 + 2e−5 × abs(ref)`. В `tiny` эталон — `serial`, в `medgemma` и `gemma` — вычисление Transformers на весах соответствующей модели. Это проверка вычислений на данных теста. Клиническая точность здесь не измеряется.
-- `measurements.csv` содержит время по часам и процессорное время, число распаковок, ошибку и пиковый RSS процесса. RSS включает mmap и предыдущие методы. Для сравнения пиков запускайте каждый метод в отдельном процессе. Размер FP32-слотов — отдельная метрика бюджета.
-- На эксперта приходится `3 × 2816 × 704` параметров, 11,34 МиБ в BF16 и 22,69 МиБ в FP32. Восемь FP32-слотов занимают 181,5 МиБ. Для X распаковок логический объём чтения исходных и записи расширенных матриц составит `X × 3 × 2816 × 704 × 6` байт. Это оценка для этапа распаковки. Попадания в аппаратный кэш и фактический трафик DRAM требуют отдельных измерений.
-- Для профиля можно запустить `python -m cProfile -o runs/profile.prof bench.py --mode medgemma --methods group --batch 8 --workload mixed --out runs/profile1` и посмотреть `python -m pstats runs/profile.prof`. Отделяйте загрузку и проверку от `solve`. Для потоков добавьте таймеры внутри задач, профиля основного потока недостаточно.
+- [bench.py](bench.py) requests one internal BLAS thread before importing NumPy. Check `environment.json`. An empty BLAS list means the actual thread count is unconfirmed. Keep other heavy workloads idle.
+- Warm up each method once, then shuffle the method order for every repeat. Clear the software cache on each call and leave the OS file cache intact. Exclude file preparation, trace loading and validation from timing.
+- Check shape, dtype, finite values and `abs(y − ref) ≤ 2e−5 + 2e−5 × abs(ref)` for each element. The reference is `serial` for `tiny` and Transformers with the corresponding weights for each real model. This checks numerical agreement on the test inputs.
+- `measurements.csv` records wall time, process CPU time, full expansions, error and peak RSS. RSS reflects memory mappings and earlier methods. Use separate processes to compare peaks. The FP32 slot budget measures allocated buffer space separately.
+- Each expert has `3 × 2816 × 704` parameters occupying 11.34 MiB in BF16 or 22.69 MiB in FP32. Eight FP32 slots use 181.5 MiB. For X expansions, logical reads and writes total `X × 3 × 2816 × 704 × 6` bytes during conversion. Hardware cache hits and physical DRAM traffic require separate measurements.
+- To profile, run `python -m cProfile -o runs/profile.prof bench.py --mode medgemma --methods group --batch 8 --workload mixed --out runs/profile1` and inspect `python -m pstats runs/profile.prof`. Separate loading and validation from `solve`. Time threaded tasks inside the workers as well.
 
-## Финал на MedGemma 2 на одной машине
+## Final MedGemma 2 run on one machine
 
-Координатор проверяет тесты трёх PR, сливает их и фиксирует один коммит. Используйте один экземпляр Colab CPU с `MODEL = "medgemma"` и `FINAL = True` или один компьютер на весь прогон. Не переносите отдельные строки между сессиями. Если среда прервалась, начните общий прогон заново в другой каталог.
+The coordinator checks the three PRs, merges them and records one commit. Use one Colab CPU session with `MODEL = "medgemma"` and `FINAL = True` or a single machine for the entire comparison. After an interruption restart the full run in a fresh directory.
 
-Для локального запуска сначала [подготовьте окружение и доступ](MEDGEMMA.md).
+For local execution, [set up the environment and model access](MEDGEMMA.md) first.
 
 ```bash
 python -m unittest discover
@@ -84,10 +84,27 @@ python report.py runs/final-medgemma
 python plot.py runs/final-medgemma
 ```
 
-Проверьте, что `model.repo` в `environment.json` равен `google/medgemma-2-26B-A4B-it`. Затем проверьте `DONE`, 441 измерение и 63 строки сводки. Сохраните CSV, параметры среды, хеш коммита и график в `results/final/medgemma/`. При сравнении используйте медиану и разброс повторов. В `summary.csv` поле `vs_serial` равно отношению медианы serial к медиане метода, `vs_best` использует самый быстрый из четырёх контролей в этой же ячейке. Значение выше 1 означает ускорение. По малому разрыву при большом разбросе вывод о победителе делать рано.
+Confirm `model.repo` in `environment.json` equals `google/medgemma-2-26B-A4B-it`. Check for `DONE`, 441 measurements and 63 summary rows. Save CSVs, environment metadata, commit and plot under `results/final/medgemma/`. Compare medians and repeat ranges. In `summary.csv`, `vs_serial` divides median serial time by median candidate time. `vs_best` uses the fastest of four controls in the same cell. A value above 1 indicates a speedup. Treat small differences with wide ranges cautiously.
 
-Если доступны только разные компьютеры, на каждом запускайте все четыре контроля рядом со своим методом. Сравнивайте локальные отношения и счётчики работы, показывайте отдельные панели по CPU. Деление на частоту или число ядер не устраняет различий памяти, кэшей и BLAS. Общий рейтинг методов по разным машинам не строим.
+On separate machines run all four controls alongside each method. Report local ratios and work counts in separate CPU panels. Processor frequency and core count cannot normalize away memory, cache and BLAS differences.
 
-**Итоговый вопрос.** Для каких пакетов выгодны сохранение весов, совместное умножение и потоки? Ответ обоснуйте числом распаковок, числом уникальных экспертов и профилем. Для оценки полной модели понадобится измерить долю этой ветви во всём времени инференса.
+**Research question.** When do cached weights, grouped multiplication and threads pay off? Use expansion counts, distinct expert counts and profiles. Estimating the effect on full inference requires measuring the fraction of total runtime spent in this branch.
 
-[Результаты отложенного прогона на Mac](results/team/held-out/README.md) и [результаты пятислойного replay на Mac и Ryzen](results/team/README.md).
+[Held-out Mac run](results/team/held-out/README.md) · [Five-layer replay on Mac and Ryzen](results/team/README.md)
+
+## English translations of the synthetic prompts
+
+The [input generator](make_trace.py) uses the original Russian wording because tokenization affects expert selection. These translations are for review. The first eight inputs append the common ending to each item. The next eight also prepend the common instruction.
+
+1. Yesterday, while walking uphill, I felt discomfort in my chest. It went away when I stopped.
+2. When I booked the consultation, I was asked to bring previous reports and a list of questions for the specialist.
+3. The record gives only the time of the first visit. The length of an episode still needs clarification.
+4. The reception desk asked whether an appointment before lunch or in the afternoon would be more convenient.
+5. I selected the wrong duration on the questionnaire and would like to correct it before submitting.
+6. Mark what the patient has already described in their own words and which questions should remain open.
+7. The previous discharge summary was left at home, so the date of the examination was left blank for now.
+8. List the completed sections of the document and flag any rows that lack an answer.
+
+**Common instruction.** Review a short pre-visit note. Return only information explicitly stated in the text.
+
+**Common ending.** Keep the original wording and mark only explicitly stated facts. Leave missing values blank.

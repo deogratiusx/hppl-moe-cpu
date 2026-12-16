@@ -1,7 +1,7 @@
-# Отложенные позиции слоя 0 MedGemma 2
+# MedGemma 2 layer 0 · Held-out positions
 
-**Все 441 измерение на Apple M5 прошли численную сверку с eager Transformers.** Наибольшее абсолютное отклонение 7,75 × 10⁻⁷ с округлением вверх. Позиции 17–28, три состава пакета, размер 1/4/8, восемь слотов, один прогрев и семь повторов. Для C были явно заданы два работника и циклическая раздача. В BLAS запрошен один поток, список библиотек threadpoolctl на Mac пуст. Коммит измерения `c15bc7a`.
+**All 441 measurements on M5 passed the eager Transformers comparison.** Maximum absolute error was at most 7.75 × 10⁻⁷. The experiment used positions 17–28, three batch compositions, batch sizes 1/4/8, eight slots, one warm-up and seven repeats. C used two round-robin workers. We requested one BLAS thread. On Mac, threadpoolctl reported an empty library list. Measured commit `c15bc7a`.
 
-При восьми разных входах A дала **1,24× к прямому LRU** (543 → 401 распаковка). B дала **1,79× к прямому циклу** (768 → 299 распаковок) и 370,94 мс против 368,90 мс у группировки словарём. Потоковый NumPy C дал **1,19× к словарю** при тех же 299 распаковках. Это отдельная проверка стабильности выводов на отложенных позициях. Результаты пятислойного benchmark Mac/Ryzen и Numba приведены [в основном отчёте](../README.md).
+With eight distinct inputs A achieved **1.24× over direct LRU** (543 → 401 expansions). B achieved **1.79× over the direct loop** (768 → 299 expansions), taking 370.94 ms versus 368.90 ms for dictionary grouping. Threaded NumPy C achieved **1.19× over dictionary grouping** with the same 299 expansions. This checks stability on held-out positions. See the [main report](../README.md) for the five-layer Mac/Ryzen replay and Numba.
 
-[Сырые данные](measurements.csv) · [Медианы](summary.csv) · [Окружение и контрольные суммы](environment.json) · [График](speedup.svg)
+[Raw data](measurements.csv) · [Medians](summary.csv) · [Environment and hashes](environment.json) · [Plot](speedup.svg)

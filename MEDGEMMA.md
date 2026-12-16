@@ -1,28 +1,28 @@
-# MedGemma 2 26B-A4B-it · основной эксперимент на CPU
+# MedGemma 2 26B-A4B-it on CPU
 
-**Какая стратегия быстрее вычисляет экспертную ветвь MedGemma 2 при заданном бюджете памяти?** Все три реализации сравниваем на [модели 26B-A4B-it](https://huggingface.co/google/medgemma-2-26B-A4B-it). У [варианта 4B](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) другая архитектура.
+**Which implementation computes the routed branch fastest under a fixed memory budget?** All three use [the 26B-A4B-it model](https://huggingface.co/google/medgemma-2-26B-A4B-it). The [4B variant](https://developers.google.com/health-ai-developer-foundations/medgemma/model-card) has a different architecture.
 
-Для защиты используйте `--mode medgemma`. Координатор может запустить все три реализации на одном CPU, поэтому участникам без доступа к весам достаточно отладить `solve(case, store)` на `tiny` и открытой Gemma 4. [Пилот MedGemma 2](pilot/medgemma/summary.csv) доступен всем.
+Use `--mode medgemma` for the main comparison. The coordinator can benchmark all three implementations together. Contributors can develop `solve(case, store)` using `tiny` and public Gemma 4 data. See the [MedGemma 2 pilot](pilot/medgemma/summary.csv).
 
-## Предварительная проверка маршрутизации
+## Initial routing check
 
-На первых 12 позициях после BOS для 16 вымышленных текстов обе модели получили одинаковые 192 ID входных токенов. Сравнение не учитывает порядок назначений внутри восьмёрки. В 145 позициях наборы совпали, в 47 изменился один эксперт. Всего совпало 1489 из 1536 назначений (96,94%). Подготовка выводит эти показатели и при повторном обращении к локальному кэшу.
+Both models produced identical token IDs at all 192 positions across 16 synthetic texts and the first 12 tokens after BOS. Comparing unordered sets of eight experts, 145 positions matched and 47 differed by one expert. In total 1,489 of 1,536 assignments matched (96.94%). Preparation reports the overlap even on a cache hit.
 
-При `mixed`, B=8 и шести шагах количество групп одинаково на обеих моделях — 133. Состав экспертов может меняться без изменения числа распаковок для `group`. Проверяйте отдельно время и повторяемость между шагами. Выборка мала и включает общий префикс. Этот результат описывает слой 0 на `dev`.
+For `mixed`, B=8 and six steps, both models yielded 133 groups. Expert identity can change while `group` performs the same number of expansions. Check timing and reuse across steps separately. This small layer-zero `dev` sample includes a common prefix.
 
-## Получить доступ
+## Access
 
-1. Войдите в личный аккаунт Hugging Face и ознакомьтесь с [условиями HAI-DEF](https://developers.google.com/health-ai-developer-foundations/terms). На [странице модели](https://huggingface.co/google/medgemma-2-26B-A4B-it) запросите доступ, если согласны на передачу Google вашего основного email и имени пользователя.
-2. Для Python используйте тот же аккаунт. При авторизации токеном в [настройках Hugging Face](https://huggingface.co/settings/tokens) выберите минимальное разрешение чтения этой модели. Не добавляйте токен в ячейки, аргументы команд, Git, сообщения или архив с результатами. [Руководство по доступу](https://huggingface.co/docs/hub/models-gated).
-3. Только координатору нужен доступ для общего запуска. Желающим запускать самостоятельно потребуется своя авторизация.
+1. Sign in to Hugging Face and review the [HAI-DEF terms](https://developers.google.com/health-ai-developer-foundations/terms). Request access on the [model page](https://huggingface.co/google/medgemma-2-26B-A4B-it) if you agree to share your primary email and username with Google.
+2. Use the same account for Python. Create a token with read access scoped to the model in [Hugging Face settings](https://huggingface.co/settings/tokens). Keep it out of notebooks, command arguments, Git, messages and result archives. See the [gated model guide](https://huggingface.co/docs/hub/models-gated).
+3. Only the coordinator needs access for the shared run. Each person running the model independently needs their own authorization.
 
 ### Google Colab
 
-В [ноутбуке](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/main/colab.ipynb) выберите CPU, проверьте код выбранной ветки и оставьте `MODEL = "medgemma"`. В панели Secrets добавьте `HF_TOKEN` и разрешите этому ноутбуку его читать. Для пилота оставьте `FINAL = False`. После объединения трёх модулей поменяйте на `True`. Ячейка 2 готовит выбранную модель. Для отдельной открытой проверки выберите `MODEL = "gemma"`. В архив результатов попадает только каталог `runs/`.
+In the [notebook](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/main/colab.ipynb), select CPU, review the branch and keep `MODEL = "medgemma"`. Add `HF_TOKEN` to Secrets and grant notebook access. Use `FINAL = False` for the pilot and `True` after integration. Section 2 prepares the selected model. Choose `MODEL = "gemma"` for the public control. The archive contains only `runs/`.
 
-### Локально
+### Local setup
 
-В активированном окружении проекта установите зависимости. Для Linux без PyTorch можно сначала установить CPU-сборку командой `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`. На Mac используется обычный пакет torch. Расчёты выполняются на CPU.
+Install the dependencies in the active environment. On Linux you can install CPU PyTorch first with `python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`. Use the regular torch package on Mac. All calculations run on CPU.
 
 ```bash
 python -m pip install -r requirements-medgemma.txt
@@ -34,17 +34,17 @@ python report.py runs/medical-dev
 python plot.py runs/medical-dev
 ```
 
-Если CLI уже авторизован, пропустите вход. Опция `--check` проверяет доступ, конфигурацию и заголовки без загрузки матриц. Полная подготовка читает частичные диапазоны файлов safetensors, по оценке около 1,7 ГБ трафика плюс пакеты Python. Оставьте 3 ГиБ диска для MedGemma 2 сверх места для пакетов Python. После прерывания запустите подготовку повторно. Готовые части экспертных матриц будут использованы снова.
+Skip login if already authenticated. `--check` verifies access, configuration and headers before loading matrices. Preparation downloads selected safetensors ranges, about 1.7 GB plus Python packages. Allow 3 GiB of disk space in addition to dependencies. Rerun after interruption to reuse completed expert files.
 
-## Что именно проверяется
+## What the loader verifies
 
-[Загрузчик](prepare_medgemma.py) использует [фиксированную ревизию](https://huggingface.co/google/medgemma-2-26B-A4B-it/tree/7b3cfd24a9016d61812993108993b225c840f38e) и индекс тензоров. Он проверяет тип BF16, размеры, K=8 и диапазоны ответа, читает эмбеддинги выбранных токенов, матрицы внимания, нормализации, маршрутизатора и экспертной ветви слоя 0. На CPU заново считаются маршруты, коэффициенты и независимый эталон через Transformers. В случае ошибки автоматической подмены модели нет.
+The [loader](prepare_medgemma.py) reads the tensor index at a [pinned revision](https://huggingface.co/google/medgemma-2-26B-A4B-it/tree/7b3cfd24a9016d61812993108993b225c840f38e). It checks BF16 dtype, dimensions, K=8 and HTTP response ranges, then reads selected embeddings, attention, normalization, router and layer-zero expert matrices. It recomputes routes, coefficients and an independent Transformers reference on CPU. Access failures stop the run.
 
-Все полученные данные остаются в `cache/medgemma/<ревизия>/`, включая `trace.npz`, `oracle.npz` и локальные SHA-256. После первой загрузки хеши обнаруживают изменения локальных файлов. Веса и производные массивы в публичный Git не добавляем. Для бенчмарка подготовленных данных интернет не нужен. Для проверки самого загрузчика без медицинского доступа есть `python prepare_medgemma.py --public-check`. Это отдельная загрузка открытой Gemma с проверкой опубликованных хешей весов, маршрутов и численных результатов.
+Files stay in `cache/medgemma/<revision>/`, including `trace.npz`, `oracle.npz` and SHA-256 hashes. Checksums detect subsequent changes. Keep weights and derived arrays local. Once prepared, benchmarks run offline. `python prepare_medgemma.py --public-check` separately downloads public Gemma data and verifies published hashes of weights, routes and reference outputs.
 
-## Финальное сравнение
+## Final comparison
 
-После объединения трёх модулей запустите [финальный протокол](PROTOCOL.md) для MedGemma 2. Для дополнительного контроля на том же CPU можно выполнить `python weights.py` и повторить команды с `--mode gemma`, заменив имя каталога на `runs/final-gemma`.
+Run the [final protocol](PROTOCOL.md) on MedGemma 2 after merging the three modules. For an additional control on the same CPU, run `python weights.py` and repeat with `--mode gemma` and a fresh output directory such as `runs/final-gemma`.
 
 ```bash
 python bench.py --mode medgemma --split test --steps 12 --repeat 7 --batch 1 4 8 --slots 8 --methods serial lru group combined a_cache b_group c_parallel --out runs/final-medgemma
@@ -52,4 +52,4 @@ python report.py runs/final-medgemma
 python plot.py runs/final-medgemma
 ```
 
-Сопоставляйте одинаковые пакеты и позиции. Для каждой модели отдельно вычисляйте ускорение относительно её контролей. При подготовке на dev выводится доля совпадающих ID токенов. При полном совпадении сравниваем множества назначений по доле общих экспертов из восьми. Совпадение ID экспертов не гарантирует совпадения их весов. Если токенизация разошлась, сравнивайте статистику повторяемости внутри пакета. Для каждого метода сопоставьте число распаковок и время. Изменения в одном слое не доказывают преимуществ в медицине или скорости полной модели.
+Compare matched batches and positions within each model. Preparation reports the fraction of matching token IDs on dev. When tokenization matches, compare the expert sets by the number shared out of eight. Matching expert IDs do not guarantee identical weights. If tokenization differs, compare within-batch reuse statistics. Report expansions and time together. This experiment measures one layer and leaves clinical quality and end-to-end effects open.

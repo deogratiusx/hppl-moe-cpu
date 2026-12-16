@@ -1,53 +1,53 @@
-# C · Потоки CPU в экспертной ветви MedGemma 2
+# C · CPU threads in the MedGemma 2 expert branch
 
-**[Apple M5 и Intel Xeon в Google Colab](x86/README.md)** · [Сравнительный график](x86/comparison.png). На двух работниках Numba fused ускорила расчёт относительно NumPy в 3,19× и 3,46× соответственно.
+**[Apple M5 and Google Colab Intel Xeon](x86/README.md)** · [Comparison](x86/comparison.png). With two workers, fused Numba sped up computation over NumPy by 3.19× and 3.46× respectively.
 
-**[Основное сравнение на питании от сети · NumPy, Numba, C++](jit/README.md)** · [График](jit/scaling.png) · [Colab x86](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb). Используйте эту серию для защиты. Ниже сохранены предыдущие этапы.
+**[AC-powered comparison of NumPy, Numba and C++](jit/README.md)** · [Figure](jit/scaling.png) · [Colab x86](https://colab.research.google.com/github/deogratiusx/hppl-moe-cpu/blob/study/threads/results/C/jit/colab.ipynb). Use this series for the kernel discussion. Earlier studies follow.
 
-**[Новое ядро ARM NEON и повторное исследование масштабируемости](neon/README.md)** · [График](neon/scaling.png). На mixed B=8 лучшие медианы NumPy и Fused за шесть шагов составили 240,52 и 58,48 мс. Отдельное расширение для Apple M5. Основной командный запуск остаётся переносимым.
+**[ARM NEON kernel and scaling study](neon/README.md)** · [Figure](neon/scaling.png). With mixed B=8 the best six-step medians were 240.52 ms for NumPy and 58.48 ms for Fused. This optional M5 extension was outside the portable team run.
 
-**[Проверка решений Adaptive и разбор закона Амдала](review/README.md)** · [График для защиты](review/review.png)
+**[Adaptive decisions and Amdahl’s law](review/README.md)** · [Figure](review/review.png)
 
-[Адаптивный планировщик, диагностика RAM, кэшей и BLAS](diagnostics/README.md) · [Сравнение трёх методов](diagnostics/comparison.png). На позициях dev 7–12 адаптивная схема при восьми разных входах сэкономила 44,5% CPU-времени относительно циклической раздачи на восьми потоках при увеличении задержки на 5,9%. Ниже приведён исходный эксперимент на позициях 1–6.
+[Adaptive scheduling, RAM, caches and BLAS](diagnostics/README.md) · [Three schedulers](diagnostics/comparison.png). On dev positions 7–12 with eight distinct prompts, Adaptive used 44.5% less CPU time than eight round-robin workers while increasing latency by 5.9%. The original experiment below used positions 1–6.
 
-**На Apple M5 восемь потоков дали 1,26× ускорения при эффективности 15,8%.** После двух потоков выигрыш мал. Для восьми разных входов переход с 2 на 8 потоков сократил медиану со 136,14 до 130,35 мс (4,3%). Четыре потока оказались медленнее двух во всех трёх сценариях при B=8.
+**Eight threads on Apple M5 achieved 1.26× speedup and 15.8% efficiency.** Gains flattened after two threads. With eight distinct inputs the median fell from 136.14 to 130.35 ms (4.3%) between two and eight threads. Four threads were slower than two for every B=8 workload.
 
-![Ускорение и эффективность на восьми входах](scaling.png)
+![Speedup and efficiency with eight inputs](scaling.png)
 
-## Результат на разных текстах
+## Distinct prompts
 
-Медианы за шесть шагов dev при B=8, мс. Ускорение и эффективность в таблице относятся к циклическому распределению. Для каждой политики базой служит её собственный однопоточный запуск.
+Median milliseconds for six dev steps at B=8. Speedup and efficiency below refer to round-robin. Each policy uses its own single-worker baseline.
 
-| Потоки | По кругу | По оценке стоимости | Ускорение | Эффективность | мс на группу внутри задач |
+| Threads | Round-robin | Cost-based | Speedup | Efficiency | ms per group inside tasks |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 164,27 | 164,87 | 1,00× | 100% | 1,32 |
-| 2 | 136,14 | 142,30 | 1,21× | 60,3% | 1,96 |
-| 4 | 142,82 | 147,65 | 1,15× | 28,8% | 3,92 |
-| 8 | 130,35 | 130,54 | 1,26× | 15,8% | 6,78 |
+| 1 | 164.27 | 164.87 | 1.00× | 100% | 1.32 |
+| 2 | 136.14 | 142.30 | 1.21× | 60.3% | 1.96 |
+| 4 | 142.82 | 147.65 | 1.15× | 28.8% | 3.92 |
+| 8 | 130.35 | 130.54 | 1.26× | 15.8% | 6.78 |
 
-Готовый контроль `group` занял 163,66 мс. Все методы выполнили 133 распаковки. Вариант по умолчанию для общего запуска — `MOE_WORKERS=8` и `MOE_SCHEDULE=round_robin`. Критерий выбора — минимальная медиана на разных текстах при B=8. У двух планировщиков на восьми потоках межквартильные интервалы пересекаются. При близком времени выбрали более простой способ с циклической раздачей.
+The `group` control took 163.66 ms. All methods expanded weights 133 times. We chose `MOE_WORKERS=8` and `MOE_SCHEDULE=round_robin` as the default for this study using the lowest median for distinct prompts at B=8. At eight threads the two schedulers’ interquartile ranges overlapped. We chose the simpler cyclic policy.
 
-## Как это работает
+## Scheduling
 
-Гипотеза — стоимость распаковки делает число экспертов важнее числа строк. Внутри шага группируем пары (строка, позиция в top-8) по ID эксперта. Для двух работников и четырёх групп размером 8, 1, 7 и 2 строки циклическая раздача даёт 15 и 3 строки. Балансировка сначала сортирует группы по убыванию размера и каждый раз выбирает работника с наименьшей суммарной оценкой. В примере получаются 9 и 9 строк, по два эксперта каждому.
+Our hypothesis was that expansion cost makes expert count more important than row count. We group (row, top-8 position) pairs by expert ID. For two workers and groups of 8, 1, 7 and 2 rows, round-robin assigns 15 and 3 rows. Balanced sorts by decreasing size and assigns each group to the least loaded worker. Each receives nine rows across two experts.
 
-[Калибровка](calibration.csv) использует 28 пар после четырёх прогревочных пар. Медиана распаковки U = 0,695 мс. Для матричных операций P(1) = 0,425 и P(8) = 0,899 мс. Оценка группы из n строк равна U + P(1) + (n − 1) × (P(8) − P(1)) / 7 ≈ 1,052 + 0,0678n мс. Это двухточечная аппроксимация с конкретного CPU. В неё не входят сбор строк и планирование.
+[Calibration](calibration.csv) used 28 pairs after four warm-up pairs. Median expansion U = 0.695 ms. Projection times P(1) = 0.425 ms and P(8) = 0.899 ms. The estimated cost for n rows is U + P(1) + (n − 1) × (P(8) − P(1)) / 7 ≈ 1.052 + 0.0678n ms. This two-point fit is specific to one CPU and excludes gathering and scheduling.
 
-В [реализации](../../c_parallel.py) пул создаётся на весь вызов solve. Логическая задача j владеет слотом j. Для каждой пары (строка, k) есть ровно один писатель. Все задачи завершаются до суммирования в исходном порядке. Слот переиспользуется только после завершения вычисления предыдущей группы. Один работник выполняет цикл напрямую. В Python группировка выполняется последовательно, NumPy может отпускать GIL на больших операциях. Совокупное CPU-время на восьми работниках достигло 6,56 времени по часам.
+The [implementation](../../c_parallel.py) creates one pool per solve. Logical task j owns slot j. Each (row, k) has one writer. All jobs finish before reduction in router order. A slot becomes available once the previous group finishes. A single worker runs directly. Python groups assignments serially and NumPy can release the GIL during large operations. With eight workers, process CPU time reached 6.56 times elapsed time.
 
-## Почему балансировка не ускорила вычисления
+## Why balancing brought little speedup
 
-На двух потоках медиана отношения максимального времени задачи к среднему минус единица упала с 3,99% до 0,17%. При этом стоимость группы внутри задач выросла с 1,96 до 2,13 мс. Даже одинаковые по длительности работники могут одновременно замедлиться. На восьми потоках разброс составил 16,3% и 18,9% соответственно.
+With two threads the median of maximum task duration divided by mean duration minus one fell from 3.99% to 0.17%. Meanwhile, time per group rose from 1.96 to 2.13 ms. All workers can slow down together. At eight threads the imbalances were 16.3% and 18.9%, respectively.
 
-Диагностика проведена отдельно, три повтора по шесть шагов. Последняя колонка — сумма длительностей задач, делённая на число групп. Длительности перекрываются во времени. На одном работнике медиана доли времени за пределами run_batch составила 0,00321 для циклической раздачи. Если считать эту долю последовательной, а всё время внутри run_batch идеально делимым, формула Амдала даёт 7,82×. Измерено 1,26×. Эффективная доля по Карпу — Флатту составила 76,4% и включает потери при параллельном исполнении. [Вычисления и допущения](review/README.md). Фактически стоимость группы при конкуренции выросла в 5,1 раза. Внутри run_batch также есть Python-код, а создание пула и ожидание появляются при p > 1. Оценка оптимистична.
+The separate diagnostic ran three repeats of six steps. The final column divides summed, overlapping task durations by group count. With one round-robin worker, the median fraction outside `run_batch` was 0.00321. Assuming only this fraction stays serial and everything else scales ideally gives 7.82× by Amdahl’s law. We measured 1.26×. The Karp–Flatt effective fraction of 76.4% includes parallel overhead. [Calculations and assumptions](review/README.md). Under contention, cost per group grew 5.1×. Python code inside `run_batch` and pool creation and waits at p > 1 make the ideal estimate optimistic.
 
-Каждая распаковка читает 11,34 МиБ BF16 и записывает 22,69 МиБ FP32. Для 133 групп это около 4,42 ГиБ логических обращений за шесть шагов ещё до умножения. Возможные причины замедления — конкуренция за память, ожидание медленных ядер и накладные расходы синхронизации. Для различения причин нужны аппаратные счётчики и контроль распределения по ядрам. На M5 доступны 4 Super и 6 Efficiency, привязку потоков не задавали. BLAS запрошен один поток, threadpoolctl не определил фактическое число.
+Each expansion reads 11.34 MiB of BF16 and writes 22.69 MiB of FP32. For 133 groups that is about 4.42 GiB of logical traffic before multiplication over six steps. Memory contention, slower cores and synchronization are possible explanations. Distinguishing them requires hardware counters and controlled placement. The M5 has four Super and six Efficiency cores. The OS assigned threads. We requested one BLAS thread, with the actual count unconfirmed by threadpoolctl.
 
-## Проверка и воспроизведение
+## Verification and reproduction
 
-[378 замеров](measurements.csv), семь перемешанных повторов после прогрева каждого варианта. Максимальная абсолютная ошибка относительно Transformers 3,36 × 10⁻⁷ с округлением вверх. [Тесты](../../test_c.py) проверяют 360 вызовов tiny с тремя планировщиками с повторным использованием буферов, покрытие пар, ограничение слотов и передачу ошибок. [Сводка](summary.csv) · [Профиль задач](tasks.csv) · [Среда](environment.json). В среде записан базовый коммит до сохранения реализации. Код измеренной версии сохранён в `5785f3c`. Затем выбраны значения по умолчанию, в сравнении каждую настройку задавали явно.
+[378 measurements](measurements.csv) used seven shuffled repeats after warm-up per variant. Maximum absolute error against Transformers was at most 3.36 × 10⁻⁷. [Tests](../../test_c.py) cover 360 tiny calls, three schedulers, buffer reuse, pair ownership, slot limits and error propagation. [Summary](summary.csv) · [Task profile](tasks.csv) · [Environment](environment.json). The environment records the base commit before implementation. Commit `5785f3c` contains the measured version. We set each configuration explicitly and selected defaults afterwards.
 
-Из корня проекта после [подготовки MedGemma](../../MEDGEMMA.md) на macOS или Linux. Для построения графика нужен Matplotlib. Каталог для нового запуска должен быть свободен.
+Run from the repository root on macOS or Linux after [preparing MedGemma](../../MEDGEMMA.md). Install Matplotlib for plots and choose a fresh directory.
 
 ```bash
 python -m unittest test_c
@@ -56,8 +56,8 @@ python -m pip install matplotlib
 python results/C/analyze.py runs/repeat-c
 ```
 
-Только для повторной калибровки используйте `PYTHONPATH=. python results/C/calibrate.py`. Команда перезаписывает calibration.csv. Для сопоставимости планировщик использует фиксированные коэффициенты из пилота.
+To recalibrate, run `PYTHONPATH=. python results/C/calibrate.py`. It overwrites calibration.csv. The scheduler uses fixed pilot coefficients for comparability.
 
-**Прогноз до общего test.** При mixed, B=8 на том же M5 ожидаем ускорение 1,10–1,40× относительно group. При переходе от двух потоков к восьми ожидаем сокращение времени менее чем на 10%. Для проверки второго прогноза потребуется также запуск с MOE_WORKERS=2.
+**Prediction before the shared test.** On the same M5 with mixed B=8 we expect 1.10–1.40× over group and less than 10% time savings from two to eight threads. The second prediction requires a run with MOE_WORKERS=2.
 
-**Вклад.** Иван выбрал задачу исследования параллелизма на CPU и согласовал эксперимент. Codex подготовил реализацию, тесты, измерения, график и интерпретацию. Команде предстоит проверить объяснение результатов перед защитой.
+**Contributions.** Ivan chose the CPU parallelism question and approved the design. Codex prepared the implementation, tests, timings, plot and interpretation. The team planned to review the explanation before presenting.

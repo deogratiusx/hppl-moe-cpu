@@ -1,24 +1,24 @@
-# C · Где заканчивается польза дополнительных ядер?
+# C · When do extra cores stop helping?
 
-**Иван · `study/threads`** · [Как начать работу с Git](../START.md)
+**Ivan · `study/threads`** · [Git setup](../START.md)
 
-Начните с [протокола](../PROTOCOL.md). Каждая группа эксперта независима внутри шага. При этом у групп разное число строк, а все потоки читают и пишут в общую память.
+Read the [protocol](../PROTOCOL.md). Expert groups can run independently within each step. They have different row counts and share memory bandwidth.
 
-**Гипотеза.** На небольших пакетах распределение работы по размеру групп может уступить простому разделению по числу экспертов. Есть постоянная цена распаковки матриц и запуска потоков. После некоторого числа потоков пропускная способность может перестать расти.
+**Hypothesis.** On small batches, balancing by group size may cost more than cyclic assignment because weight expansion and thread dispatch have fixed costs. Throughput may plateau as worker count grows.
 
-**Цель — ускорить экспертную ветвь [MedGemma 2 26B-A4B-it](../MEDGEMMA.md).** Команда ниже рассчитана на её подготовленные веса. Без доступа отлаживайте на `tiny` и замените `--mode medgemma` на `--mode gemma` для открытого контроля. Укажите модель в отчёте и дайте прогноз для MedGemma 2. Координатор проверит его на медицинских весах после слияния.
+The target is the routed branch of [MedGemma 2 26B-A4B-it](../MEDGEMMA.md). The commands below assume prepared weights. Develop with `tiny` or use `--mode gemma` for the public Gemma 4 control. Label the model and predict the outcome on MedGemma 2 before the coordinator tests the merged code.
 
-### Минимум на день
+### Implementation and tests
 
-1. Создайте `c_parallel.py`. За основу групп возьмите словарь из `controls.py`. Не импортируйте B. Сравните обычное циклическое распределение с собственным планировщиком. Оцените цену группы как `a + b × rows`. Измерьте время распаковки и умножения для 1 и 8 строк на `dev`, запишите, как оценили коэффициенты. В порядке убывания цены назначайте очередную группу наименее загруженному работнику.
-2. Создайте `ThreadPoolExecutor` внутри `solve` один раз на все шаги. Передавайте одну пачку групп на работника. Задаче с номером j принадлежит слот j. Ограничьте работников числом слотов. При одном работнике выполните тот же алгоритм напрямую. Внутреннему BLAS запрошен один поток. Python-планирование конкурирует за GIL, крупные операции NumPy могут исполняться параллельно.
-3. Пишите в разные ячейки `partial[row, k]`, дождитесь всех `future.result()`, затем вызывайте `reduce_slots`. Исключите одновременную запись в одну строку выхода, перезапись чужого слота и переход через границу шага. Проверьте десять повторов `tiny` с разным числом потоков. Число распаковок должно совпасть с `group`.
-4. Поддержите параметры окружения `MOE_WORKERS=1,2,4` (одно число за запуск) и `MOE_SCHEDULE=round_robin` или `balanced`. Выберите фиксированные значения по умолчанию по `dev` и запишите их в PR. Укажите доступные ядра и ограничения среды. В Colab 4 потока могут превышать квоту CPU.
-5. Измерьте `T1/Tp` и `T1/(p × Tp)` для обоих вариантов, приложите график и оценку разброса времени работников по шагам. Оцените ограничение по закону Амдала при измеренной последовательной доле. Отдельно разберите, где допущение о постоянном времени параллельной части нарушается. Снижение ускорения само по себе не доказывает насыщение RAM.
+1. Build `c_parallel.py` using the dictionary in `controls.py` independently of B. Compare round-robin with your scheduler. Estimate group cost as `a + b × rows` from expansion and multiplication times for one and eight rows on `dev`. Document the fit. Assign groups in descending cost order to the least loaded worker.
+2. Create one `ThreadPoolExecutor` per `solve`. Send one batch per worker. Job j owns slot j. Limit workers to available slots and execute a single batch directly. Request one BLAS thread. Python scheduling contends for the GIL while large NumPy operations can overlap.
+3. Assign one writer to each `partial[row, k]`. Wait for all `future.result()` calls before `reduce_slots` and the next step. Keep buffers private to each job. Repeat `tiny` ten times at different worker counts and match the expansion count of `group`.
+4. Support `MOE_WORKERS` values 1, 2 and 4 individually and `MOE_SCHEDULE` values `round_robin` and `balanced`. Select defaults on `dev`, report them in the PR and describe core and quota limits. Four workers may exceed the Colab CPU quota.
+5. Measure speedup `T1/Tp` and efficiency `T1/(p × Tp)`. Plot both policies and worker time dispersion by step. Estimate Amdahl’s bound using the measured serial fraction. Discuss how parallel costs change with concurrency. Establishing memory saturation requires extra measurements.
 
 ```bash
 MOE_WORKERS=2 MOE_SCHEDULE=balanced python bench.py --mode medgemma --methods group c_parallel --workload mixed shared --batch 1 8 --repeat 3 --out runs/c-balanced-2
 python report.py runs/c-balanced-2
 ```
 
-**Сдать** через PR по [общему списку](../AGENTS.md). В прогнозе назовите число потоков, после которого ожидаете слабый прирост. Для отдельной диагностики пишите длительности задач вне итогового замера и укажите параметры окружения рядом с каждым набором данных.
+Submit a PR using the [shared checklist](../AGENTS.md). Predict the worker count where scaling flattens. Record task timings outside the final run and keep environment metadata with each dataset.

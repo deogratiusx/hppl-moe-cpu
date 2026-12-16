@@ -1,65 +1,65 @@
-# B · Группировка экспертов на CPU
+# B · Grouping experts on CPU
 
-**Gemma 4 с реальными весами, контрольный прогон на dev.** На восьми текстах с разными началами `b_group` ускорил экспертную ветвь слоя 0 в 1,40 раза относительно `serial` за девять повторов. При совпадающем начале текстов в основной серии из трёх повторов получили 2,92×. При одной строке выигрыша нет. Устойчивое преимущество над словарным `group` не подтверждено. Скорость генерации всей модели и MedGemma 2 здесь не проверялись.
+**Gemma 4 development control.** With eight different prompts, `b_group` sped up the layer-zero expert branch by 1.40× over `serial` in a nine-repeat check. With a shared prefix, the main three-repeat series yielded 2.92×. We saw no gain for one row or consistent advantage over dictionary grouping. These figures apply to the Gemma 4 branch only.
 
-[Результаты Gemma 4, ограничения и команды запуска](gemma/README.md) · [График](gemma/grouping.png) · [Сводка](gemma/summary.csv) · [Проверка 12 позиций dev](gemma/audit.json)
+[Gemma 4 results, limitations and commands](gemma/README.md) · [Figure](gemma/grouping.png) · [Summary](gemma/summary.csv) · [12-position dev check](gemma/audit.json)
 
-## Полный размер матриц с синтетическими весами
+## Full-size synthetic weights
 
-В предварительном опыте при B = 8 ускорение к последовательному обходу составило 1,43–2,84×. Разница по времени между нашим алгоритмом и словарной группировкой укладывается в 2% для этих трёх пакетов.
+At B=8, the preliminary speedup over serial ranged from 1.43× to 2.84×. Our times were within 2% of dictionary grouping for all three workloads.
 
-Использованы входы, ID экспертов и коэффициенты из проверенного файла `trace.npz` Gemma 4 на `dev`. Вместо весов модели [full_shape.py](full_shape.py) создал банк из 128 случайных экспертов в BF16, размерности D = 2816, H = 704. Начальное значение генератора 9026. Эталон — последовательный расчёт с теми же матрицами. Этот эксперимент проверяет реализацию при целевых размерностях. Он не оценивает скорость всей модели или качество её ответов.
+We used inputs, expert IDs and coefficients from the verified Gemma 4 `trace.npz` on `dev`. [full_shape.py](full_shape.py) generated 128 random BF16 experts with D=2816, H=704 and seed 9026. The serial reference used the same matrices. This checks execution at full dimensions. End-to-end model speed and answer quality remain outside the experiment.
 
-Медианы в мс за шесть шагов, один прогрев и три повтора. В каждом столбце сравниваются методы одного запуска. В правом столбце время B делится на время словаря. Ниже 100% означает более быстрое выполнение.
+Median milliseconds over six steps after one warm-up and three repeats. Compare methods within each run. The last column divides B’s time by dictionary time, so values below 100% favor B.
 
-| Входы | B | Распаковки serial → B | serial | group | b_group | Ускорение к serial | Время к group |
+| Inputs | B | Expansions, serial → B | serial | group | b_group | Speedup over serial | Time relative to group |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mixed | 1 | 48 → 48 | 226,60 | 223,40 | 231,67 | 0,98× | 103,7% |
-| mixed | 4 | 192 → 93 | 918,45 | 719,07 | 709,60 | 1,29× | 98,7% |
-| mixed | 8 | 384 → 133 | 1904,17 | 1318,48 | 1331,14 | 1,43× | 101,0% |
-| half | 8 | 384 → 104 | 2361,47 | 1318,46 | 1294,66 | 1,82× | 98,2% |
-| shared | 8 | 384 → 48 | 2387,16 | 839,90 | 839,61 | 2,84× | 100,0% |
+| mixed | 1 | 48 → 48 | 226.60 | 223.40 | 231.67 | 0.98× | 103.7% |
+| mixed | 4 | 192 → 93 | 918.45 | 719.07 | 709.60 | 1.29× | 98.7% |
+| mixed | 8 | 384 → 133 | 1904.17 | 1318.48 | 1331.14 | 1.43× | 101.0% |
+| half | 8 | 384 → 104 | 2361.47 | 1318.46 | 1294.66 | 1.82× | 98.2% |
+| shared | 8 | 384 → 48 | 2387.16 | 839.90 | 839.61 | 2.84× | 100.0% |
 
-![Время относительно двух контролей на полном размере](full_shape/grouping.png)
+![Full-size timings against two controls](full_shape/grouping.png)
 
-[Все девять случаев и разброс](full_shape/summary.csv) · [Замеры](full_shape/measurements.csv) · [Среда](full_shape/environment.json)
+[All nine cases and ranges](full_shape/summary.csv) · [Measurements](full_shape/measurements.csv) · [Environment](full_shape/environment.json)
 
-## Что изменилось в коде
+## Algorithm
 
-Гипотеза — частота повторных назначений помогает предсказать пользу группировки при одинаковом B. На шаге с K назначениями на строку и U разными экспертами считаем R = B × K / U. В трёх пакетах по восемь строк отношение суммы назначений к сумме U выросло с 2,89 до 3,69 и 8,00. Ускорение тоже выросло. Наблюдения получены всего на трёх типах нагрузки, для строгого сравнения предикторов данных мало.
+We expected reuse to predict the benefit of grouping at fixed B. With K assignments per row and U unique experts per step, R = B × K / U. Across three eight-row workloads the ratio of total assignments to summed U rose from 2.89 to 3.69 to 8.00. Speedup also rose. Three workloads provide too few observations to rank predictors reliably.
 
-В [b_group.py](../../b_group.py) при одной строке или R < 1,10 выполняется последовательный обход. Если порядок экспертов у всех строк одинаков, весь блок передаётся в `project` без сортировки. Каждый входной вектор обрабатывается, даже если он совпадает с остальными.
+[b_group.py](../../b_group.py) uses direct traversal for one row or R < 1.10. If all rows have identical ordered IDs, `project` takes the whole block directly. Every input vector is processed, including duplicates.
 
-Общий путь использует стабильную сортировку, границы серий и `divmod`. В [первой версии](previous.py) сбор и возврат выполнялись отдельно для каждой группы. Теперь входы собираются одной операцией, а результаты возвращаются по индексам одним присваиванием. При B = 8 два временных блока размером 64 × 2816 в FP32 занимают вместе 1,375 МиБ. Для распаковки используется один слот, кэша весов между шагами нет. Коэффициенты применяются через `reduce_slots` в исходном порядке.
+The general path uses stable sorting, run boundaries and `divmod`. The [first version](previous.py) gathered and scattered each group separately. The new one gathers once and scatters once by index. At B=8 two FP32 temporaries of 64 × 2816 total 1.375 MiB. One slot holds expanded weights for the current group. `reduce_slots` applies coefficients in the original order.
 
-## Проверка на tiny
+## Synthetic checks on tiny
 
-15 повторов после одного прогрева. Время в мс за шесть шагов. Варианты B сравнивались в одной сессии при B = 8.
+We timed six steps in milliseconds with one warm-up and 15 repeats. At B=8 the B variants ran in the same session.
 
-| Входы | Словарь | Первая версия | Всегда сортировать | Итоговая версия | Ускорение к serial |
+| Inputs | Dictionary | Initial version | Always sort | Final version | Speedup over serial |
 |---|---:|---:|---:|---:|---:|
-| mixed | 9,09 | 8,57 | 7,90 | 7,93 | 2,87× |
-| half | 9,06 | 8,66 | 7,67 | 7,37 | 3,04× |
-| shared | 5,53 | 5,05 | 4,77 | 4,61 | 4,80× |
+| mixed | 9.09 | 8.57 | 7.90 | 7.93 | 2.87× |
+| half | 9.06 | 8.66 | 7.67 | 7.37 | 3.04× |
+| shared | 5.53 | 5.05 | 4.77 | 4.61 | 4.80× |
 
-[График](grouping.png) · [Сводка](summary.csv) · [Замеры](measurements.csv) · [Среда](environment.json)
+[Figure](grouping.png) · [Summary](summary.csv) · [Measurements](measurements.csv) · [Environment](environment.json)
 
-**Что не дало стабильного выигрыша.** На `mixed` при B = 8 безусловная сортировка немного быстрее адаптивной на tiny. С синтетическими весами полного размера для тех же условий новая версия на 0,8% медленнее первой. Время у `group` менялось от 1218 до 1393 мс, у `b_group` от 1217 до 1397 мс. Для B = 1 экономии распаковок нет.
+**Mixed results.** For `mixed` at B=8 on tiny, always sorting was slightly faster than adaptive dispatch. With full-size synthetic weights the new version was 0.8% slower than the first. Times ranged from 1218 to 1393 ms for `group` and 1217 to 1397 ms for `b_group`. B=1 saves zero expansions.
 
-**Порог.** В отдельной [проверке](probe.csv) при B = 4 и 32 назначениях на шаг меняли число уникальных экспертов. Для первого повтора времена близки. При трёх повторах R = 32/29 ≈ 1,103 и время с порогом снизилось с 20,03 до 19,12 мс по сравнению с последовательным обходом с тем же подсчётом U. Оставлен рабочий порог 1,10. Для обоснования точного порога на медицинских весах потребуется эксперимент на этих весах.
+**Threshold.** A [separate probe](probe.csv) varied U at B=4 with 32 assignments per step. Times were close with one repeated assignment. With three repeats, R = 32/29 ≈ 1.103, and threshold dispatch reduced time from 20.03 to 19.12 ms relative to direct traversal with the same U calculation. We retained 1.10 as a heuristic. Selecting a threshold for medical weights requires testing those weights.
 
-**Профиль на tiny.** Отдельное измерение на `tiny/mixed`, B = 8. На `project` пришлось 9,51 мс, на распаковку 3,95 мс, на выбор и план 0,44 мс, на сбор 0,08 мс, на возврат 0,42 мс, на взвешивание 0,28 мс. Эти медианы относятся к самостоятельному [профилированию](profile.csv) с таймерами. Они не суммируются со временем общего прогона.
+**Tiny profile.** On `tiny/mixed` with B=8, `project` took 9.51 ms, expansion 3.95 ms, dispatch and planning 0.44 ms, gather 0.08 ms, scatter 0.42 ms and weighting 0.28 ms. These medians come from a [separate instrumented run](profile.csv). Keep them separate from the main timings.
 
-## Контроль корректности
+## Correctness
 
-- [Все 11 тестов](tests.txt) прошли, включая ручной расчёт, разные коэффициенты, неплотные входы и проверку одного слота.
-- [Дополнительная проверка](checks.json) охватывает 100 случайных случаев и 9 комбинаций на всех 12 позициях dev с уменьшенной размерностью. Обе версии проверялись по числам и счётчику распаковок. Все 218 сравнений успешны.
-- Все 945 измерений tiny и 135 измерений с полноразмерными синтетическими весами прошли проверку. Максимальные абсолютные отклонения B составили 3,58 × 10⁻⁷ и 1,12 × 10⁻⁷ соответственно. Условие стенда — абсолютный и относительный допуски 2 × 10⁻⁵.
-- Использована ветка `study/group`, основа `91ea241d41d51ff271ab6dd3ee545573378bd16b`. На macOS x86_64 запрос названия CPU был недоступен. Стенд запрашивал один поток BLAS. Фактическое число потоков подтвердить не удалось. Python 3.12.4, NumPy 2.4.3, threadpoolctl 3.6.0, Matplotlib 3.10.8.
+- [All 11 tests](tests.txt) passed, including hand arithmetic, different coefficients, strided inputs and a single slot.
+- An [additional check](checks.json) covered 100 random cases and nine combinations across 12 dev positions at reduced dimensions. Both variants passed numerical and expansion-count checks in all 218 comparisons.
+- All 945 tiny measurements and 135 full-size synthetic measurements passed. B’s maximum absolute deviations were 3.58 × 10⁻⁷ and 1.12 × 10⁻⁷ respectively. Both tolerances were 2 × 10⁻⁵.
+- Branch `study/group`, base `91ea241d41d51ff271ab6dd3ee545573378bd16b`. macOS x86_64 exposed no CPU model name. The harness requested one BLAS thread, with the actual count unconfirmed. Python 3.12.4, NumPy 2.4.3, threadpoolctl 3.6.0, Matplotlib 3.10.8.
 
-## Воспроизведение из корня проекта
+## Reproduce from the repository root
 
-Нужны пакеты из `requirements.txt` и Matplotlib для графика. Каждый запуск создаёт новый каталог. Для второго опыта нужно около 2 ГиБ свободной оперативной памяти сверх окружения.
+Install `requirements.txt` and Matplotlib for plots. Use fresh output directories. The second experiment needs about 2 GiB of extra RAM.
 
 ```bash
 python -m unittest discover -v
@@ -74,7 +74,7 @@ python report.py runs/b-shape
 python results/B/plot_b.py runs/b-shape
 ```
 
-После [подготовки MedGemma 2](../../MEDGEMMA.md) на машине с доступом к весам выполнить следующие команды. Режим `gemma` предназначен для отдельной проверки после `python weights.py`.
+After [preparing MedGemma 2](../../MEDGEMMA.md) on an authorized machine, run the following commands. Use `gemma` for a separate control after `python weights.py`.
 
 ```bash
 python results/B/compare.py --mode medgemma --repeat 3 --out runs/b-med
@@ -83,6 +83,6 @@ python results/B/plot_b.py runs/b-med
 python results/B/profile_b.py --mode medgemma --repeat 3 > runs/b-med/profile.csv
 ```
 
-**Прогноз до общего test.** На MedGemma 2 для mixed при B = 8 и R ≥ 2 ожидается выигрыш у serial, а время относительно group — в пределах ±10%. На одной строке выгода от группировки маловероятна. Финальный test оставлен координатору.
+**Prediction before the shared test.** On MedGemma 2 with mixed B=8 and R ≥ 2, we expect a speedup over serial and time within ±10% of group. One row should see little benefit. The coordinator runs the final test.
 
-**Вклад.** Савва выбрал направление B и поставил задачу довести оптимизацию до проверок. Codex подготовил реализацию, тесты, запуск, графики и анализ.
+**Contributions.** Savva selected the grouping problem and requested implementation and validation. Codex prepared code, tests, execution, figures and analysis.
