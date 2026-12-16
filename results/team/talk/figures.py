@@ -1,331 +1,230 @@
-"""Rebuild the figures for the HPPL talk from the checked-in measurements."""
+"""Generate all talk figures. Dimensions below use a 100-unit-per-inch drawing grid."""
 
-import csv
-from pathlib import Path
-from statistics import median
+from itertools import pairwise
 
-import matplotlib
+from matplotlib.patches import FancyArrowPatch, Rectangle
+from plots import BLUE, INK, RED, depth_plot, grouping, plt, save, scaling, time_to_text
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-HERE = Path(__file__).resolve().parent
-DATA = HERE.parent
-INK, PURPLE, GREY = "#1B1530", "#7624F2", "#57536A"
-PALE, GRID = "#E8DCFC", "#DDDCE4"
-HOSTS = {"m5": "Apple M5", "ryzen": "Ryzen 5 5600U"}
-plt.rcParams.update(
-    {
-        "font.family": ["Arial", "DejaVu Sans"],
-        "font.size": 16,
-        "text.color": INK,
-        "axes.labelcolor": INK,
-        "xtick.color": GREY,
-        "ytick.color": INK,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.spines.left": False,
-        "axes.spines.bottom": False,
-    }
-)
+LIGHT, FOCUS, WARM, WHITE = "#F1F4F7", "#DFEEFA", "#FCE9DC", "#FFFFFF"
 
 
-def read(path):
-    with path.open(newline="") as stream:
-        return list(csv.DictReader(stream))
-
-
-def save(fig, name):
-    fig.savefig(HERE / f"{name}.png", dpi=200, facecolor="white")
-    plt.close(fig)
-
-
-def time_to_text():
-    samples = read(HERE / "full-model.csv")
-    times = {}
-    for size in (501, 4096):
-        group = [
-            float(r["first_visible_ms"]) / 1000
-            for r in samples
-            if int(r["prompt_tokens"]) == size
-        ]
-        if len(group) != 3:
-            raise ValueError(
-                f"Expected three full-model measurements for {size} tokens"
-            )
-        times[size] = median(group)
-    fig, ax = plt.subplots(figsize=(7.1, 3.25))
-    fig.subplots_adjust(left=0.26, right=0.9, top=0.92, bottom=0.25)
-    bars = ax.barh([1, 0], list(times.values()), color=[GREY, PURPLE], height=0.45)
-    ax.set_yticks([1, 0], ["501 tokens", "4,096 tokens"])
-    ax.set_xticks(range(0, 81, 20))
-    ax.set_xlim(0, 94)
-    ax.set_xlabel("Seconds to first visible text", labelpad=10)
-    ax.tick_params(length=0, pad=6)
-    ax.grid(axis="x", color=GRID)
-    ax.set_axisbelow(True)
-    ax.bar_label(
-        bars, labels=[f"{t:.1f} s" for t in times.values()], padding=6, fontsize=16
-    )
-    save(fig, "wait")
-
-
-def speedups(name, methods, phase="prefill"):
-    # Each row of paired.csv is a ratio of two medians for the same prompt and layer.
-    rows = read(DATA / "paired.csv")
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 3.55), sharex=True, sharey=True)
-    fig.subplots_adjust(left=0.235, right=0.98, bottom=0.19, top=0.8, wspace=0.15)
-    for ax, (host, cpu) in zip(axes, HOSTS.items(), strict=True):
-        ax.set_title(cpu, color=INK, fontsize=18, weight="bold", pad=10)
-        for i, (metric, label) in enumerate(methods):
-            values = [
-                float(r["speedup"])
-                for r in rows
-                if (r["host"], r["phase"], r["contrast"]) == (host, phase, metric)
-            ]
-            if len(values) != 20:
-                raise ValueError(f"Missing comparisons for {metric}")
-            mid = median(values)
-            y = len(methods) - 1 - i
-            color = PURPLE if i == len(methods) - 1 else GREY
-            ax.hlines(y, min(values), max(values), color=color, lw=2.5)
-            ax.plot(mid, y, "o", markersize=10, color=color)
-            ax.annotate(
-                f"{mid:.2f}×",
-                (mid, y),
-                xytext=(0, 10),
-                textcoords="offset points",
-                ha="center",
-                color=color,
-                weight="bold",
-                fontsize=16,
-            )
-        ax.axvline(1, color=GREY, ls="--", zorder=0, lw=1.2)
-        ax.set_yticks(range(len(methods)), [label for _, label in reversed(methods)])
-        ax.set_ylim(-0.48, len(methods) - 0.34)
-        ax.tick_params(length=0, pad=8)
-        ax.set_axisbelow(True)
-        ax.grid(axis="x", color=GRID)
-        if name == "grouping":
-            ax.set_xticks([1, 1.5, 2, 2.5])
-            ax.set_xlim(0.7, 2.6)
-        else:
-            ax.set_xticks([1, 2, 3, 4, 5, 6])
-            ax.set_xlim(0.4, 6.5)
-    save(fig, name)
-
-
-def cache():
-    counts = {}
-    for row in read(DATA / "patterns-summary.csv"):
-        key = row["workload"], row["method"]
-        n = int(row["expanded"])
-        if counts.setdefault(key, n) != n:
-            raise ValueError("Cache counters differ between platforms")
-    methods = ["lru_direct", "a_lfu", "a_cache"]
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 3.55), sharey=True, sharex=True)
-    fig.subplots_adjust(left=0.225, right=0.97, bottom=0.18, top=0.81, wspace=0.15)
-    for ax, workload, title in zip(
-        axes, ("mixed", "shared"), ("Different prompts", "Shared prefix"), strict=True
-    ):
-        values = [counts[workload, m] for m in methods]
-        bars = ax.barh([2, 1, 0], values, height=0.54, color=[GREY, "#ADA1C8", PURPLE])
-        ax.bar_label(bars, padding=6, fontsize=16)
-        ax.set_title(title, fontsize=18, weight="bold", pad=12)
-        ax.set_yticks([2, 1, 0], ["Recency (LRU)", "Frequency", "Adaptive cache"])
-        ax.tick_params(length=0, pad=9)
-        ax.set_xlim(0, 555)
-        ax.set_xticks([0, 200, 400])
-        ax.set_axisbelow(True)
-        ax.grid(axis="x", color=GRID)
-    save(fig, "cache")
-
-
-def diagram():
-    fig = plt.figure(figsize=(11.2, 3.35))
-    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, 1120), ylim=(335, 0))
+def canvas(width, height):
+    fig = plt.figure(figsize=(width / 100, height / 100))
+    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, width), ylim=(height, 0))
     ax.axis("off")
     return fig, ax
 
 
-def label(ax, x, y, text, accent=False, size=18, bold=False, align="center"):
+def text(ax, x, y, t, size=14, color=INK, bold=False, align="center"):
     ax.text(
         x,
         y,
-        text,
+        t,
         fontsize=size,
         ha=align,
         va="center",
-        color=PURPLE if accent else INK,
+        color=color,
         weight="bold" if bold else "regular",
-        linespacing=1.3,
+        linespacing=1.2,
     )
 
 
-def arrow(ax, start, end):
-    ax.annotate(
-        "",
-        xy=end,
-        xytext=start,
-        arrowprops={"arrowstyle": "->", "lw": 2, "color": GREY},
+def box(ax, x, y, w, h, t="", fc=LIGHT, ec=INK, size=14):
+    ax.add_patch(Rectangle((x, y), w, h, facecolor=fc, edgecolor=ec, lw=1.35))
+    if t:
+        text(ax, x + w / 2, y + h / 2, t, size, ec, True)
+
+
+def link(ax, *points, color=INK):
+    for (x, y), (a, b) in pairwise(points[:-1]):
+        ax.plot([x, a], [y, b], color=color, lw=1.45)
+    ax.add_patch(
+        FancyArrowPatch(
+            points[-2],
+            points[-1],
+            arrowstyle="-|>",
+            mutation_scale=14,
+            color=color,
+            linewidth=1.45,
+            shrinkA=0,
+            shrinkB=1,
+        )
     )
 
 
-def group_example():
-    fig, ax = diagram()
-    for x, title in [
-        (128, "Token order"),
-        (540, "Group by expert"),
-        (970, "Restore order"),
+def processors():
+    fig, ax = canvas(1120, 350)
+    for x, label in [(9, "CPU"), (612, "GPU")]:
+        text(ax, x + 248, 24, label, 18, INK, True)
+        box(ax, x, 56, 495, 197, fc=WHITE)
+        box(ax, x, 294, 495, 48, "Main memory" if x == 9 else "Device memory", LIGHT)
+        link(ax, (x + 247, 294), (x + 247, 254))
+    for j in range(4):
+        x = 22 + 119 * j
+        box(ax, x, 70, 111, 71, "Core", FOCUS, BLUE)
+        box(ax, x, 149, 111, 32, "Cache", LIGHT, INK, 12)
+    box(ax, 22, 194, 468, 45, "Shared cache", WARM, RED)
+    for k in range(4):
+        x = 625 + 119 * k
+        for row in range(4):
+            for col in range(4):
+                box(ax, x + col * 28, 70 + row * 27, 22, 21, fc=FOCUS, ec=BLUE)
+        box(ax, x, 183, 106, 23, "Cache", WARM, RED, 11)
+    text(ax, 859, 229, "Parallel arithmetic units", 14, BLUE, True)
+    save(fig, "processors")
+
+
+def moe():
+    fig, ax = canvas(1140, 423)
+    box(ax, 4, 162, 142, 79, "Token\nembedding")
+    link(ax, (146, 202), (181, 202))
+    box(ax, 182, 162, 141, 79, "Attention")
+    ax.plot([323, 365], [202, 202], color=INK, lw=1.45)
+    ax.scatter(365, 202, s=32, color=INK)
+    link(ax, (365, 202), (365, 47), (567, 47))
+    box(ax, 568, 15, 212, 64, "Shared network")
+    link(ax, (780, 47), (1063, 47), (1063, 161))
+    box(ax, 400, 165, 148, 74, "Router\ntop 8 of 128", WHITE, INK, 13)
+    link(ax, (365, 202), (400, 202))
+    ax.add_patch(
+        Rectangle(
+            (571, 103),
+            406,
+            286,
+            edgecolor=BLUE,
+            linestyle="--",
+            facecolor="#F7FBFF",
+            lw=1.8,
+        )
+    )
+    text(ax, 774, 126, "Timed expert branch", 15, BLUE, True)
+    for y, expert in [(153, "Expert 7"), (222, "Expert 42"), (314, "Expert 91")]:
+        box(ax, 610, y, 125, 49, expert, FOCUS, BLUE)
+        link(ax, (589, y + 24), (610, y + 24), color=RED)
+        link(ax, (735, y + 24), (770, y + 24), (770, 245), (806, 245), color=BLUE)
+    text(ax, 671, 289, "...", 20, BLUE)
+    box(ax, 806, 205, 144, 80, "Weighted\nsum", FOCUS, BLUE)
+    link(ax, (950, 245), (1006, 245), (1006, 201), (1020, 201))
+    box(ax, 1020, 162, 87, 77, "Add")
+    link(ax, (1063, 239), (1063, 303))
+    text(ax, 1063, 335, "Next layer", 13, INK, True)
+    ax.plot([365, 365, 589, 589], [202, 406, 406, 177], color=RED, lw=1.5)
+    text(ax, 458, 383, "Token vector", 13, RED, True)
+    link(
+        ax,
+        (474, 239),
+        (474, 284),
+        (551, 284),
+        (551, 396),
+        (880, 396),
+        (880, 285),
+        color=BLUE,
+    )
+    text(ax, 535, 312, "Gates", 12, BLUE, True, "right")
+    link(ax, (475, 165), (475, 126), (570, 126), color=BLUE)
+    text(ax, 520, 108, "IDs", 12, BLUE, True)
+    text(ax, 163, 300, "Inside one expert", 14, INK, True)
+    text(ax, 163, 335, "2,816 → 704 → 2,816", 16, BLUE, True)
+    text(ax, 163, 371, "Vector dimensions", 12, INK)
+    save(fig, "expert-path")
+
+
+def grouping_plan():
+    fig, ax = canvas(1140, 326)
+    for x, t in [
+        (141, "Original assignments"),
+        (552, "Group by expert"),
+        (992, "Return to token order"),
     ]:
-        label(ax, x, 34, title, bold=True)
-    for y, token, left, right in [(130, "A", 2, 7), (237, "B", 7, 5)]:
-        label(ax, 3, y, f"Token {token}", align="left", size=17)
-        for x, e in [(158, left), (231, right)]:
-            label(ax, x, y, f"E{e}", e == 7, bold=e == 7)
-        label(ax, 970, y, f"E{left}     E{right}", size=18)
-    for y, e, tokens in [(102, 2, "A"), (184, 7, "A and B"), (266, 5, "B")]:
-        label(ax, 438, y, f"E{e}", e == 7, bold=True)
-        label(ax, 613, y, tokens, e == 7, bold=e == 7)
-    arrow(ax, (290, 184), (360, 184))
-    arrow(ax, (735, 184), (813, 184))
+        text(ax, x, 24, t, 16, INK, True)
+    for y, t, ids in [(90, "A", [2, 7]), (205, "B", [7, 5])]:
+        text(ax, 29, y + 31, t, 17, INK, True)
+        text(ax, 895, y + 31, t, 17, INK, True)
+        for k, e in enumerate(ids):
+            fc, ec = (WARM, RED) if e == 7 else (FOCUS, BLUE)
+            box(ax, 61 + k * 104, y, 93, 61, f"E{e}", fc, ec, 16)
+            box(ax, 926 + k * 105, y, 94, 61, f"{t} · E{e}", fc, ec, 14)
+    for y, e, t in [(61, 2, "A"), (148, 5, "B"), (235, 7, "A, B")]:
+        fc, ec = (WARM, RED) if e == 7 else (FOCUS, BLUE)
+        box(ax, 422, y, 100, 57, f"E{e}", fc, ec, 15)
+        box(ax, 522, y, 159, 57, t, WHITE, ec, 15)
+    for x, word in [(339, "Sort"), (778, "Scatter")]:
+        text(ax, x, 141, word, 13, INK, True)
+        link(ax, (x - 52, 175), (x + 52, 175))
     save(fig, "group-example")
 
 
 def eviction():
-    fig, ax = diagram()
-    label(ax, 25, 48, "Requests", bold=True, align="left")
-    for x, e in zip([267, 361, 455, 549, 643], [7, 7, 7, 2, 5], strict=True):
-        label(ax, x, 48, f"E{e}", e == 7, 22, True)
-    label(ax, 741, 48, "Two slots, then E5 arrives", size=16, align="left")
-    for y, rule, victim, keep in [
-        (152, "Recency", "Evict E7", "E2    E5"),
-        (254, "Frequency", "Evict E2", "E7    E5"),
-    ]:
-        label(ax, 25, y, rule, align="left", bold=True)
-        label(ax, 355, y, "E7    E2")
-        arrow(ax, (461, y), (555, y))
-        label(ax, 680, y, victim, size=17)
-        arrow(ax, (789, y), (876, y))
-        label(ax, 1000, y, keep, True, bold=True)
+    fig, ax = canvas(620, 367)
+    text(ax, 10, 26, "Recent requests", 15, INK, True, "left")
+    for i, e in enumerate([7, 7, 7, 2, 5]):
+        box(
+            ax,
+            211 + 80 * i,
+            2,
+            68,
+            51,
+            f"E{e}",
+            WARM if i == 4 else LIGHT,
+            RED if i == 4 else INK,
+        )
+    for x, t in [(248, "Before E5"), (508, "After E5")]:
+        text(ax, x, 105, t, 15, INK, True)
+    for y, policy, keep in [(145, "Recency", 2), (253, "Frequency", 7)]:
+        text(ax, 4, y + 38, policy, 15, INK, True, "left")
+        for i, e in enumerate([7, 2]):
+            box(
+                ax,
+                171 + 80 * i,
+                y,
+                76,
+                76,
+                f"E{e}",
+                FOCUS if e == keep else LIGHT,
+                BLUE if e == keep else INK,
+                16,
+            )
+        link(ax, (343, y + 38), (411, y + 38))
+        box(ax, 431, y, 76, 76, f"E{keep}", FOCUS, BLUE, 16)
+        box(ax, 511, y, 76, 76, "E5", WARM, RED, 16)
     save(fig, "eviction")
 
 
-def parallelism():
-    fig, ax = diagram()
-    label(ax, 120, 168, "Expert groups", bold=True)
-    for y, worker, groups in [(78, 1, "E2 and E7"), (254, 2, "E5 and E9")]:
-        arrow(ax, (240, 168), (342, y))
-        label(ax, 450, y, f"Worker {worker}", True, bold=True)
-        label(ax, 667, y, groups)
-        arrow(ax, (772, y), (862, 168))
-    label(ax, 989, 168, "Sum results\nfor each token", bold=True)
-    save(fig, "workers")
-
-
-def weight_path():
-    fig, ax = diagram()
-    label(ax, 12, 76, "Separate copy", bold=True, align="left")
-    label(ax, 12, 241, "Fused loop", bold=True, align="left")
-    for y in [76, 241]:
-        label(ax, 313, y, "16-bit\nweight")
-        arrow(ax, (389, y), (473, y))
-        arrow(ax, (802, y), (879, y))
-    label(ax, 638, 76, "Write a full\n32-bit matrix")
-    label(ax, 638, 241, "Convert one value\nas the loop needs it", True, bold=True)
-    label(ax, 1008, 76, "Read back\nand multiply")
-    label(ax, 1008, 241, "Multiply\nimmediately", True, bold=True)
+def fusion():
+    fig, ax = canvas(1120, 256)
+    for y, label in [(9, "Full copy"), (144, "Fused loop")]:
+        text(ax, 2, y + 50, label, 16, INK, True, "left")
+        box(ax, 162, y, 176, 98, "BF16\nweights", LIGHT)
+        link(ax, (338, y + 49), (394, y + 49))
+    box(ax, 395, 9, 355, 98, "Write an FP32 matrix\n22.7 MiB per expert", WARM, RED, 16)
+    link(ax, (750, 58), (814, 58))
+    box(ax, 815, 9, 289, 98, "Read the matrix\nand multiply", LIGHT, INK, 15)
+    box(ax, 395, 144, 709, 98, fc=FOCUS, ec=BLUE)
+    text(ax, 557, 193, "Widen one value", 16, BLUE, True)
+    link(ax, (704, 193), (772, 193), color=BLUE)
+    text(ax, 936, 193, "Multiply and add", 16, BLUE, True)
     save(fig, "fusion")
 
 
-def expert_path():
-    fig, ax = diagram()
-    label(ax, 116, 65, "One token", bold=True)
-    label(ax, 530, 65, "Eight selected experts", bold=True)
-    label(ax, 993, 65, "One output", bold=True)
-    label(ax, 116, 187, "Router")
-    arrow(ax, (192, 187), (288, 187))
-    for i in range(8):
-        x = 349 + i * 52
-        ax.scatter(x, 187, s=835, color=PURPLE if i == 3 else PALE)
-    arrow(ax, (775, 187), (858, 187))
-    label(ax, 993, 187, "Weighted sum")
-    label(ax, 530, 280, "One expert holds 11.3 MiB of 16-bit weights", True, 18, True)
-    save(fig, "expert-path")
-
-
-def hand_check():
-    fig, ax = diagram()
-    for x, title in [
-        (137, "Expert output"),
-        (519, "Coefficient"),
-        (940, "Contribution"),
-    ]:
-        label(ax, x, 34, title, bold=True)
-    for y, vector, weight, term in [
-        (100, "(20, 20)", "0.50", "(10, 10)"),
-        (166, "(20, 0)", "0.25", "(5, 0)"),
-        (232, "(0, 20)", "0.75", "(0, 15)"),
-    ]:
-        for x, t in [(137, vector), (327, "×"), (519, weight), (721, "="), (940, term)]:
-            label(ax, x, y, t)
-    ax.hlines(265, 815, 1065, color=GREY, lw=1)
-    label(ax, 940, 302, "(15, 25)", True, 20, True)
-    save(fig, "hand-check")
-
-
-def profile_breakdown():
-    times = {
-        row["function"]: float(row["cumulative_seconds"])
-        for row in read(HERE / "profile.csv")
-    }
-    # unpack and project are disjoint calls from serial, so their times can be added.
-    share = 100 * times["unpack"] / times["serial"]
-    fig, ax = plt.subplots(figsize=(6, 3.35))
-    fig.subplots_adjust(left=0.05, right=0.96, bottom=0.24, top=0.89)
-    for width, left, color, name in [
-        (share, 0, PURPLE, "Prepare weights"),
-        (100 - share, share, GREY, "Other work"),
-    ]:
-        ax.barh([0], [width], height=0.52, left=left, color=color)
-        ax.text(
-            left + width / 2,
-            0,
-            f"{width:.0f}%",
-            color="white",
-            ha="center",
-            va="center",
-            weight="bold",
-            fontsize=20,
-        )
-        ax.text(left + width / 2, 0.47, name, ha="center", va="center", fontsize=16)
-    ax.set_ylim(-0.5, 0.75)
-    ax.set_xlim(0, 100)
-    ax.set_yticks([])
-    ax.tick_params(length=0)
-    ax.set_xticks([0, 25, 50, 75, 100], ["0", "25", "50", "75", "100%"])
-    ax.set_xlabel("Share of serial execution time", labelpad=12)
-    save(fig, "profile")
+def workers():
+    fig, ax = canvas(460, 340)
+    box(ax, 83, 8, 294, 54, "Group by expert")
+    for x, k in [(5, 1), (245, 2)]:
+        link(ax, (230, 62), (230, 85), (x + 105, 85), (x + 105, 117))
+        box(ax, x, 117, 210, 95, f"Worker {k}\nSlot {k}", FOCUS, BLUE, 16)
+        link(ax, (x + 105, 212), (x + 105, 243), (230, 243), (230, 270))
+    box(ax, 54, 270, 352, 60, "Wait, then sum by token")
+    save(fig, "workers")
 
 
 if __name__ == "__main__":
-    profile_breakdown()
-    expert_path()
-    hand_check()
-    time_to_text()
-    group_example()
-    speedups(
-        "grouping",
-        [("dictionary_vs_serial", "Dictionary"), ("savva_vs_serial", "Stable sort")],
-    )
+    processors()
+    moe()
+    grouping_plan()
     eviction()
-    cache()
-    parallelism()
-    weight_path()
-    speedups(
-        "speedups",
-        [
-            ("numpy_threads", "Two workers\nvs one"),
-            ("fusion_at_2", "Fused loop\nvs full copy"),
-        ],
-    )
+    fusion()
+    workers()
+    time_to_text()
+    grouping()
+    scaling()
+    depth_plot()

@@ -1,23 +1,29 @@
-# Figures for the HPPL presentation
+# Reproduce the figures for MedGemma on a CPU
 
-Run from the root of the repository with Python 3.10+ and Matplotlib.
+Use Python 3.10 or later from the repository root. The figures use the archived data, so rebuilding them requires no model download.
 
 ```bash
-python -m pip install matplotlib
+python -m pip install numpy matplotlib
 python results/team/talk/figures.py
 ```
 
-The script generates the PNGs used in the slides. It reads only the measurements included here. For a fresh analysis of the five-layer timings, first run `python results/team/analyze.py results/team` and `python results/team/analyze_patterns.py results/team`.
+[figures.py](figures.py) draws the diagrams and calls [plots.py](plots.py) for all four numerical plots. The command writes ten PNGs to this directory. The slides use these images at their original aspect ratios. The tables and code excerpts remain editable in the slides.
 
-| Figure | Source and calculation |
-|---|---|
-| [Time to first text](wait.png) | [Full-model timings](full-model.csv). Median seconds from request to first nonempty text chunk for each prompt length. Stock llama.cpp b13358, IQ2_M MedGemma 2 26B-A4B-it, Ryzen 5 5600U, six threads, 16 GiB, three warm runs, synthetic clinical notes. |
-| [Routing](expert-path.png) and [grouping](group-example.png) | One token uses eight experts. The small example shows two assignments per token to illustrate the inverse permutation in [b_group.py](../../../b_group.py). |
-| [CPU profile](profile.png) | [cProfile output](profile.csv), three calls to the direct loop after warm-up, Apple M5, layer 0, eight different prompts, 12 steps. The chart divides cumulative time in Store.unpack by total time in serial. To repeat with MedGemma weights, run `python results/team/talk/profile_serial.py`. |
-| [Grouping speedups](grouping.png) | [Paired timings](../paired.csv), prefill. Both candidates use the same direct serial control. |
-| [Eviction example](eviction.png) and [conversion counts](cache.png) | The illustration has two slots. [Layer-zero measurements](../patterns-summary.csv) use eight slots, eight prompts and 12 steps. Both CPUs had the same counts. |
-| [Thread scheduling](workers.png) and [fusion](fusion.png) | [Worker ownership](../../../c_parallel.py) and [Numba multiplication](../../C/jit/jit_kernel.py). The IDs are illustrative. |
-| [Speedups](speedups.png) | [Paired timings](../paired.csv), prefill. The first comparison holds NumPy fixed. The second holds the worker count and Numba fixed. |
-| [Hand calculation](hand-check.png) | First row of [the independent arithmetic test](../../../test_verification.py). |
+| Slide | Figure or table | How to check it |
+|---|---|---|
+| 2, 17 | [Wait for first text](wait.png) | [Six full-model timings](full-model.csv). Three warm runs per prompt length with a horizontal median line. Stock llama.cpp b13358, IQ2_M MedGemma 2 26B-A4B-it, Ryzen 5 5600U, six threads, synthetic clinical notes. Generation rate is a separate median. |
+| 4 | [CPU and GPU](processors.png) | Conceptual compute and memory diagram. Unit counts are illustrative. No GPU was timed. |
+| 5 | [Routed branch](expert-path.png) | [core.py](../../../core.py), project and reduce_slots. The example IDs stand for three of eight selected experts. The dashed region excludes attention, router and shared network. Normalisation and residual connections are omitted. |
+| 6 | Replay setup | [Window selection](../benchmark/depth_replay.py) and [benchmark](../benchmark/compare_replay.py). Each prompt uses 48 input positions and 24 single-token steps at each of five depths. |
+| 7 | Serial profile | [cProfile output](profile.csv). Three calls after warm-up, M5, layer 0, eight inputs, 12 steps. Divide cumulative unpack time by serial time. To repeat with the model files, run `python results/team/talk/profile_serial.py`. |
+| 8 | [Gather and scatter](group-example.png) | [Grouping implementation](../../../b_group.py). Two assignments per token keep the example small. The benchmark uses eight. |
+| 9 | [Time by batch size](grouping.png) | [Held-out positions](../held-out/measurements.csv), mixed inputs on M5, layer 0. Median and full range of seven timings per method and batch size. The five-layer result below the chart comes from a separate replay. |
+| 10, 11 | [Eviction example](eviction.png) and conversion counts | [Cache policy](../../../a_cache.py). Two slots in the diagram and eight in the [layer-zero experiment](../patterns-summary.csv). Both machines returned the same counts. |
+| 12, 13 | [Worker ownership](workers.png) and [weight conversion](fusion.png) | [Thread pool](../../../c_parallel.py) and [Numba multiplication](../../C/jit/jit_kernel.py). The full FP32 buffer contains 3 × 2,816 × 704 four-byte values per expert. |
+| 14 | [Thread scaling](scaling.png) | Layer 0, eight mixed inputs. [M5](../../C/jit/raw.csv) and [Ryzen](ryzen-scaling.csv) each contribute 14 runs per configuration. Within each implementation divide the median one-worker time by the median at each worker count. Whiskers cover the middle 50% of ratios with the same numerator. |
+| 15 | [Effect of avoiding the copy](speedups.png) | [Paired timings](../paired.csv), fusion_at_2. Both Numba kernels use two workers. Points show the median of four prompt-specific speedups at each depth. Whiskers give their minimum and maximum. The dashed line marks equal time. |
+| 16 | Numerical checks | [Hand calculation and deliberately reversed gates](../../../test_verification.py), [independent reference](../benchmark/transformers-check.csv) and [verification protocol](../../../VERIFICATION.md). |
 
-For both speedup figures, the point is the median of 20 ratios of medians. Each ratio uses the same layer, prompt and machine. The line covers the observed minimum and maximum across four prompts and five layers. The dashed line marks equal time. These ratios describe expert computation in a BF16 replay. The full model uses a different engine and weight format.
+The five-layer headlines on slides 9, 11 and 15 use [comparisons.csv](../comparisons.csv). The respective controls are serial execution, direct LRU and the two-worker Numba kernel with a full copy. Each value is the median of 20 paired ratios across five layers and four prompts. Each pair uses five repetitions per implementation. These effects overlap and cannot be multiplied. The stock full-model engine never ran these Python changes.
+
+To rebuild the paired summaries, run `python results/team/analyze.py results/team` and `python results/team/analyze_patterns.py results/team` before generating the figures. The older profile, cache and hand-check PNGs belong to the previous talk. Their replacements are the tables and calculation on slides 7, 11 and 16.
