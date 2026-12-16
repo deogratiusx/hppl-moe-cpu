@@ -6,9 +6,9 @@ The goal is to reduce expert-weight expansions without changing arithmetic or th
 
 ## Method and validation
 
-Only `dev` was used for development and timing. `simulation.csv`, `sweep_simulation.csv`, `stress.csv` and [SWEEP.md](SWEEP.md) document earlier tuning, synthetic stress tests and auxiliary Linux experiments. The interval 4 was selected on Gemma dev for minimum pooled expansion count (B=8 scenarios contribute more requests); this is not independent validation. The timing sweep includes 16 configurations: serial, LRU, direct LRU, LFU and adaptive LFU with intervals 0/1/2/4/8, weighted LFU–LRU, 2Q-style and ARC-style implementations. Direct LRU avoids construction of the work dictionary in the original LRU; the arithmetic and request order are the same. Belady is an offline lower bound on misses, not a deployable method.
+Only `dev` was used for development and timing. Earlier tuning also used local simulations and a Linux trial. The Apple M4 CSVs in this checkout contain all inputs needed to rebuild the archived figures. The interval 4 was selected on Gemma dev for minimum pooled expansion count (B=8 scenarios contribute more requests); this is not independent validation. The timing sweep includes 16 configurations: serial, LRU, direct LRU, LFU and adaptive LFU with intervals 0/1/2/4/8, weighted LFU–LRU, 2Q-style and ARC-style implementations. Direct LRU avoids construction of the work dictionary in the original LRU; the arithmetic and request order are the same. Belady is an offline lower bound on misses, not a deployable method.
 
-Nadya reproduced 9 regular and 3 extended unittest tests on her MacBook, including numerical agreement, hand-worked sequences, arbitrary capacities, tie rules, reset/repeated solve and access order. All 836 recorded Gemma timing rows passed benchmark validation (`DONE` in each run, maximum absolute error 2.145767e-6 in the sweeps; atol=rtol=2e-5 against Transformers reference). This is numerical validation of the expert branch, not clinical or full-model validation.
+The original experiment recorded 9 regular and 3 extended unittest tests on Nadya's MacBook, including numerical agreement, hand-worked sequences, arbitrary capacities, tie rules, reset/repeated solve and access order. The merged checkout includes six unit test methods in test_a.py. All 836 recorded Gemma timing rows passed benchmark validation (`DONE` in each run, maximum absolute error 2.145767e-6 in the sweeps; atol=rtol=2e-5 against Transformers reference). This is numerical validation of the expert branch, not clinical or full-model validation.
 
 ## Open-model control: actual Gemma 4 weights on Apple M4
 
@@ -51,21 +51,19 @@ MedGemma 2 / held-out test: predict fewer expansions and likely lower solve time
 
 ## Reproduction
 
-Run from repository root with fresh output directories:
+Run from the repository root.
 
 ```bash
-python -m pip install -r requirements.txt
-python -m pip install -r results/A/requirements-plot.txt
-python -m unittest discover
-python results/A/test_sweep.py
-python weights.py
-python bench.py --mode gemma --split dev --methods serial lru a_cache --slots 8 --batch 1 8 --workload mixed shared --steps 12 --repeat 3 --out runs/gemma8_repro
-for slots in 4 8 16; do
-  python results/A/run_sweep.py --mode gemma --slots "$slots" --repeat 3 --out "runs/sweep_gemma${slots}_repro"
-done
-python results/A/run_sweep.py --mode gemma --slots 8 --batch 8 --workload mixed shared --repeat 7 --out runs/gemma_confirm8_repro
-python results/A/profile_a.py --mode gemma --slots 8 --repeat 3 --out runs/profile_gemma8_repro.txt
-python results/A/plot_gemma.py
+python -m pip install -r requirements.txt matplotlib
+python -m unittest -v test_a
+python A/plot_gemma.py --out runs/a-gemma-figures
 ```
 
-The plot command uses the archived Apple M4 files, not fresh `runs/` by default. Keep fresh experiments in separate directories and record their environment. The main entry point is `a_cache.solve(case, store)`, default aging interval 4 and no hard-coded capacity. All prior helper scripts and data remain unchanged by the final update.
+The plot command uses the archived Apple M4 measurements and creates summary tables and figures in the chosen directory. To measure the checked-in implementation on Gemma 4, prepare the weights with `python weights.py` and run the shared benchmark.
+
+```bash
+python bench.py --mode gemma --split dev --methods serial lru a_cache --slots 8 --batch 1 8 --workload mixed shared --steps 12 --repeat 3 --out runs/a-gemma
+python report.py runs/a-gemma
+```
+
+The archived 16-policy sweep used auxiliary scripts from the original experiment. The shared benchmark above evaluates the submitted `a_cache.solve` with its default aging interval of four and the slot budget supplied by the caller.

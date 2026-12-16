@@ -1,14 +1,15 @@
 """Shared dev harness plus two B baselines. Does not touch the final split."""
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import bench  # Configure BLAS before NumPy.
-import b_group
+import bench  # isort: skip
 import previous
+
+import b_group
 
 BASELINES = {"b_previous": previous.solve, "b_sorted": b_group.solve_sorted}
 

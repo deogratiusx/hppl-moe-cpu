@@ -1,0 +1,44 @@
+{
+  "model": {
+    "repo": "google/medgemma-2-26B-A4B-it",
+    "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+    "gate_up_proj": "4872321356ad8658fdbc08e669196b00bb774fdb337205b5a0fbb1365a744b24",
+    "down_proj": "3c64922e29372242654b8cf81c4719789a298a4374a212d782029149b31adbfd",
+    "trace.npz": "911a33a06788f8ee54856c949891767a384498ce96ade44dfd9312fd53ac674f",
+    "oracle.npz": "067f2344021159105ecbb3c38dfb5720c8d77eaf09e35af535d9cbc92f9d8347"
+  },
+  "layer": 0,
+  "batch": 8,
+  "steps": 12,
+  "split": "dev",
+  "repeat": 5,
+  "power": [
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        1.89306640625,
+        2.5029296875,
+        2.30224609375
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        1.90380859375,
+        2.4765625,
+        2.29638671875
+      ]
+    },
+    {
+      "power": "Now drawing from 'AC Power'",
+      "lowpower": " lowpowermode         0",
+      "load": [
+        2.00439453125,
+        2.47705078125,
+        2.29833984375
+      ]
+    }
+  ]
+}

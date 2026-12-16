@@ -8,11 +8,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import bench
 import numpy as np
 
 import a_cache
 import b_group
+import bench
 import c_parallel
 import controls
 from core import Case, Store, as_bf16, freeze
